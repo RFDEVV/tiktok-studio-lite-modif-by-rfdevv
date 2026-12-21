@@ -1,0 +1,13 @@
+{"fn":"buildHttpDnsRequestJson","args":["push-rtmp-l11.tiktokcdn.com","1.1.1.1;8.8.8.8;1.1.1.1"]}
+{"fn":"buildHttpDnsRequestJson","args":["",""]}
+{"fn":"classifyPushUrlJson","args":["rtmpq://push-quic.tiktokcdn.com/game/stream-999?token=xyz",0,1700000000123,"203.0.113.10;203.0.113.11"]}
+{"fn":"classifyPushUrlJson","args":["rtmp://push.tiktokv.com/live/stream-abc?token=keepme&pri=1000001#frag",0,1700000055000,"198.51.100.5"]}
+{"fn":"classifyPushUrlJson","args":["rtmp://push.tiktokv.com/live/stream-abc",1,1700000055000,""]}
+{"fn":"classifyPushUrlJson","args":["rtmps://push.tiktokv.com/live/stream-sec",0,1700000000000,""]}
+{"fn":"classifyPushUrlJson","args":["http://invalid.example.com/a",0,1700000000000,""]}
+{"fn":"classifyPushUrlJson","args":["rtmp://short",0,1700000000000,""]}
+{"fn":"buildSeiPayloadJson","args":["7123456","7399999",1700000123999]}
+{"fn":"buildStartStreamConfigJson","args":["{\"streamId\":\"str_101\",\"roomId\":\"room_202\",\"uid\":\"uid_303\",\"nowMs\":1700000000000,\"primaryPushUrl\":\"rtmpq://quic.tiktokcdn.com/live/key1?sig=1\",\"fallbackRtmpUrl\":\"rtmp://rtmp.tiktokcdn.com/live/key1?sig=1\",\"rtmpPushUrlParams\":\"{\\\"quic\\\":{\\\"enable_bbr\\\":1},\\\"PushBase\\\":{\\\"support_low_latency\\\":true,\\\"rtp_token_map\\\":{\\\"v\\\":\\\"tok\\\"}}}\",\"bitrateKbps\":6000,\"audioBitrateKbps\":160,\"audioCodecName\":\"aac\",\"width\":1920,\"height\":1080,\"isGameTopic\":true,\"netMode\":0,\"cdnIps\":\"203.0.113.1;203.0.113.2\"}"]}
+{"fn":"buildStartStreamConfigJson","args":["{\"streamId\":\"str_102\",\"roomId\":\"room_202\",\"uid\":\"uid_303\",\"nowMs\":1700000000000,\"primaryPushUrl\":\"\",\"fallbackRtmpUrl\":\"rtmp://rtmp.tiktokcdn.com/live/key2\",\"rtmpPushUrlParams\":\"{not-valid-json\",\"bitrateKbps\":800,\"audioBitrateKbps\":128,\"audioCodecName\":\"aac\",\"width\":1080,\"height\":1920,\"isGameTopic\":false,\"netMode\":0,\"cdnIps\":\"\"}"]}
+{"fn":"buildStartStreamConfigJson","args":["{\"streamId\":\"str_103\",\"primaryPushUrl\":\"\",\"fallbackRtmpUrl\":\"\" }"]}
+{"fn":"buildStartStreamConfigJson","args":["not-json"]}
