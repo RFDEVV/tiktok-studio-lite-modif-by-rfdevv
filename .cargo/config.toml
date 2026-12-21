@@ -1,0 +1,6 @@
+[target.x86_64-pc-windows-msvc]
+# Statically link the MSVC C/C++ runtime so the installer, app and bridge
+# helper run on a clean Windows 10/11 machine without the Visual C++
+# Redistributable (VCRUNTIME140.dll, MSVCP140.dll). The DLLs were missing on a
+# fresh PC and Windows refused to start the installer.
+rustflags = ["-C", "target-feature=+crt-static"]
