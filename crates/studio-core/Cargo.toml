@@ -12,7 +12,7 @@ bandwidth-probe-rs = { path = "../../reference-js/rust/bandwidth-probe-rs" }
 auto-adapt-rs = { path = "../../reference-js/rust/auto-adapt-rs" }
 flate2 = "1"
 getrandom = "0.2.17"
-md-5 = "0.10.6"
+md-5 = "0.11.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
