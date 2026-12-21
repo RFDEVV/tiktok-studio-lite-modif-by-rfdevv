@@ -15,7 +15,7 @@ crc32fast = "1"
 studio-core = { path = "../studio-core" }
 eframe = "0.31"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
-qrcode = "0.14"
+qrcode = "0.15"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
