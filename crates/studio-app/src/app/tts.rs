@@ -51,7 +51,10 @@ pub(in crate::app) fn sanitize_tts_text(input: &str, max_chars: u32) -> String {
     let mut last_space = false;
     for c in input.chars() {
         let c = if c.is_control() { ' ' } else { c };
-        if c == ' ' || c == '\t' || c == '\n' {
+        // Quotes would break the PowerShell single-quoted literal; treat them
+        // as whitespace so `"x" 'y'` collapses to `x y`.
+        let c = if c == '\'' || c == '"' { ' ' } else { c };
+        if c == ' ' {
             if !last_space {
                 out.push(' ');
             }
@@ -59,11 +62,7 @@ pub(in crate::app) fn sanitize_tts_text(input: &str, max_chars: u32) -> String {
             continue;
         }
         last_space = false;
-        out.push(match c {
-            '\'' => ' ',
-            '"' => ' ',
-            _ => c,
-        });
+        out.push(c);
     }
     let trimmed = out.trim();
     if max_chars > 0 {
@@ -159,7 +158,10 @@ impl TtsService {
         if text.is_empty() {
             return;
         }
-        let u = TtsUtterance { text: text.clone(), ..u };
+        let u = TtsUtterance {
+            text: text.clone(),
+            ..u
+        };
         let is_host = u.is_host;
         self.overlay.push_back(TtsOverlayLine {
             text,
@@ -174,7 +176,8 @@ impl TtsService {
 
     pub(in crate::app) fn prune_overlay(&mut self) {
         let now = Instant::now();
-        self.overlay.retain(|l| now.duration_since(l.at) < OVERLAY_HOLD);
+        self.overlay
+            .retain(|l| now.duration_since(l.at) < OVERLAY_HOLD);
     }
 
     /// Loads the installed voice list off the UI thread; the result comes back
@@ -205,7 +208,11 @@ pub(in crate::app) fn utterance_for_item(
 ) -> Option<String> {
     use crate::obs_model::LiveFeedKind as K;
     let speaker = item.username.trim();
-    let speaker = if speaker.is_empty() { "Viewer" } else { speaker };
+    let speaker = if speaker.is_empty() {
+        "Viewer"
+    } else {
+        speaker
+    };
     let text = item.text.trim();
     let line = match item.kind {
         K::Chat if settings.tts_read_chat => {
@@ -278,7 +285,10 @@ mod tests {
 
     #[test]
     fn sanitize_strips_quotes_controls_and_caps_length() {
-        assert_eq!(sanitize_tts_text("  hi\n\tthere  \"x\" 'y' ", 0), "hi there x y");
+        assert_eq!(
+            sanitize_tts_text("  hi\n\tthere  \"x\" 'y' ", 0),
+            "hi there x y"
+        );
         assert_eq!(sanitize_tts_text("abcdef", 3), "abc");
         assert_eq!(sanitize_tts_text("\u{0007}bell", 0), "bell");
     }
@@ -304,7 +314,7 @@ mod tests {
             is_host: false,
         });
         assert!(script.contains("O''Brien Voice"));
-        assert!(script.contains("it's &lt;b&gt; &amp; done"));
+        assert!(script.contains("it''s &lt;b&gt; &amp; done"));
         assert!(script.contains("rate=\"100%\""));
         assert!(script.contains("pitch=\"-100%\""));
         assert!(script.contains("$s.Volume = 100"));

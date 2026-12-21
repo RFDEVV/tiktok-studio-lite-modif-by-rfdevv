@@ -521,7 +521,14 @@ impl PreviewImageCache {
         } else {
             self.scale_filter
         };
-        let cache_key = (entry.info.id, dst_w, dst_h, src_rect, fast_scale, scale_filter);
+        let cache_key = (
+            entry.info.id,
+            dst_w,
+            dst_h,
+            src_rect,
+            fast_scale,
+            scale_filter,
+        );
         if !self.resized.contains_key(&cache_key) {
             let bytes = dst_w as usize * dst_h as usize * 4;
             make_room(&mut self.resized, 16, MAX_RESIZED_BYTES, bytes, |_| {})?;
