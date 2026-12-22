@@ -62,7 +62,8 @@ mod imp {
     }
     #[link(name = "dwmapi")]
     unsafe extern "system" {
-        fn DwmGetWindowAttribute(h: isize, attr: u32, out: *mut Rect, size: u32) -> i32;
+        fn DwmGetWindowAttribute(h: isize, attr: u32, out: *mut std::ffi::c_void, size: u32)
+        -> i32;
     }
 
     pub fn client_insets(hwnd: u64) -> Option<[f32; 4]> {
@@ -75,7 +76,12 @@ mod imp {
             }
             let mut frame = Rect::default();
             // DWMWA_EXTENDED_FRAME_BOUNDS = 9: the visible frame without the shadow.
-            if DwmGetWindowAttribute(h, 9, &raw mut frame, std::mem::size_of::<Rect>() as u32) != 0
+            if DwmGetWindowAttribute(
+                h,
+                9,
+                (&raw mut frame).cast::<std::ffi::c_void>(),
+                std::mem::size_of::<Rect>() as u32,
+            ) != 0
                 && GetWindowRect(h, &raw mut frame) == 0
             {
                 return None;
