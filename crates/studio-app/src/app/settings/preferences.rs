@@ -82,6 +82,7 @@ impl StudioLiteApp {
                             (SettingsTab::Speech, "Speech (TTS)"),
                             (SettingsTab::Sounds, "Soundboard"),
                             (SettingsTab::Remote, "Phone remote"),
+                            (SettingsTab::Bubbles, "Bubble overlay"),
                             (SettingsTab::About, "About / Legal"),
                         ] {
                             let sel = self.settings_tab == tab;
@@ -779,6 +780,31 @@ impl StudioLiteApp {
                                     self.remote.as_ref(),
                                     self.remote_error.as_deref(),
                                 ) {
+                                    self.save_profile();
+                                }
+                            }
+                            SettingsTab::Bubbles => {
+                                let open_label = if self.bubbles_window_open {
+                                    "Close bubble window"
+                                } else {
+                                    "Open bubble window"
+                                };
+                                ui.horizontal(|ui| {
+                                    if ui.button(open_label).clicked() {
+                                        self.bubbles_window_open = !self.bubbles_window_open;
+                                        self.bubbles_edit = true;
+                                    }
+                                    if self.bubbles_window_open
+                                        && ui
+                                            .selectable_label(self.bubbles_edit, "Edit area")
+                                            .clicked()
+                                    {
+                                        self.bubbles_edit = !self.bubbles_edit;
+                                    }
+                                });
+                                ui.small("Drag the window to place it, resize it to set the bubble area. Turn off Edit area to make it click-through. Capture it in OBS-style with Window Capture.");
+                                ui.separator();
+                                if crate::bubbles::ui_bubble_settings(ui, &mut self.profile.bubbles) {
                                     self.save_profile();
                                 }
                             }

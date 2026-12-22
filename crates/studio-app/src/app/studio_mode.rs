@@ -154,7 +154,7 @@ impl ActiveCanvasDrag {
     }
 }
 
-const CANVAS_RESIZE_HINT: &str = "Drag to resize · Shift+Drag stretch · Alt+Drag crop";
+const CANVAS_RESIZE_HINT: &str = "Drag to resize · Shift+Drag stretch · Ctrl+Drag crop";
 const CANVAS_RESIZE_NO_CROP_HINT: &str = "Drag to resize · Shift+Drag stretch";
 
 fn canvas_handle_hint(kind: LayerKind) -> &'static str {
@@ -2295,6 +2295,17 @@ impl StudioLiteApp {
                         }
                     }
                     self.receive_wishes(&data);
+                    if added > 0 && self.bubbles_window_open {
+                        let now = std::time::Instant::now();
+                        for index in appended_feed_items(&self.live_feed, added) {
+                            self.bubble_layer.push(
+                                &self.live_feed.items[index],
+                                &self.profile.bubbles,
+                                self.bubble_box,
+                                now,
+                            );
+                        }
+                    }
                     if added > 0 {
                         for index in appended_feed_items(&self.live_feed, added) {
                             let item = &self.live_feed.items[index];
@@ -2895,6 +2906,22 @@ impl StudioLiteApp {
                     ppp,
                 );
                 if self.last_stage_phys_size != Some(stage_phys_size) {
+                    if let Some((pw, ph)) = self.last_stage_phys_size {
+                        let jump = |a: u32, b: u32| {
+                            let (a, b) = (a.max(1) as f32, b.max(1) as f32);
+                            (a / b).max(b / a) > 1.35
+                        };
+                        if jump(pw, stage_phys_size.0) || jump(ph, stage_phys_size.1) {
+                            // Evidence for "preview suddenly shrinks/crops" reports.
+                            studio_core::diagnostic_log::error(
+                                "preview/stage",
+                                &format!(
+                                    "stage jumped {pw}x{ph} -> {}x{} (ppp {ppp:.2}, zoom {:?}, canvas {cw}x{ch})",
+                                    stage_phys_size.0, stage_phys_size.1, self.canvas_zoom
+                                ),
+                            );
+                        }
+                    }
                     self.last_stage_phys_size = Some(stage_phys_size);
                     self.preview_frames_after_sync = 0;
                 }
@@ -3463,11 +3490,11 @@ impl StudioLiteApp {
                             self.pending_auto_frame_layers.remove(&layer_id);
                             self.selected_layer_id = Some(layer_id);
                             let mut drag = ActiveCanvasDrag::start(raw_layer, handle, hit_uv);
-                            // Latch Alt until mouse-up so releasing Alt first cannot stretch the clip.
+                            // Latch Ctrl (or Alt) until mouse-up so releasing it first cannot stretch the clip.
                             drag.cropping = drag.raw_layer.kind.supports_crop()
                                 && !drag.raw_layer.locked
                                 && handle != DragHandle::MoveInside
-                                && ui.input(|i| i.modifiers.alt);
+                                && ui.input(|i| i.modifiers.ctrl || i.modifiers.alt);
                             self.active_drag = Some(drag);
                         }
                     }
@@ -4157,7 +4184,7 @@ mod tests {
         };
         let mut drag = ActiveCanvasDrag::start(l.clone(), DragHandle::TopLeft, FULL_VIEWPORT);
         drag.cropping = true;
-        // Alt+Drag crops cleanly whether Shift is released or pressed during the drag.
+        // Ctrl+Drag crops cleanly whether Shift is released or pressed during the drag.
         drag_selection(&mut drag, &mut l, Vec2::new(40., 10.), 1920., 1080., false);
         assert_eq!((l.x, l.y, l.width, l.height), (60., 40., 600., 350.));
         assert_eq!(l.crop_edges(), [80., 20., 0., 0.]);
@@ -4169,7 +4196,7 @@ mod tests {
 
         assert_eq!(
             canvas_handle_hint(LayerKind::Camera),
-            "Drag to resize · Shift+Drag stretch · Alt+Drag crop"
+            "Drag to resize · Shift+Drag stretch · Ctrl+Drag crop"
         );
         assert_eq!(
             canvas_handle_hint(LayerKind::Color),

@@ -1,0 +1,4 @@
+# Link the Visual C++ runtime statically so the app and Setup.exe run on a clean Windows
+# without "VCRUNTIME140.dll was not found" (no Visual C++ Redistributable needed).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

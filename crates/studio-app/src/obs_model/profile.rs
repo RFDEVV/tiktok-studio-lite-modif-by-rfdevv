@@ -111,6 +111,8 @@ pub struct ObsProfile {
     pub soundboard: crate::soundboard::SoundboardSettings,
     #[serde(default)]
     pub remote: crate::remote::RemoteSettings,
+    #[serde(default)]
+    pub bubbles: crate::bubbles::BubbleSettings,
     #[serde(default = "default_true")]
     pub low_power_preview: bool,
     #[serde(default)]
@@ -326,6 +328,7 @@ impl Default for ObsProfile {
             tts: crate::tts::TtsSettings::default(),
             soundboard: crate::soundboard::SoundboardSettings::default(),
             remote: crate::remote::RemoteSettings::default(),
+            bubbles: crate::bubbles::BubbleSettings::default(),
             low_power_preview: true,
             compatibility_preview: false,
             show_live_feed: true,
