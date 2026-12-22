@@ -287,6 +287,20 @@ module.exports = function createSceneRpcHandlers(ctx) {
       state.activeTransitionConfig = { ...params.transition };
     }
 
+    // A resolution change must renegotiate the program view, the mix size and the preview
+    // texture from scratch. Reusing the old ones leaves the preview zoomed and cropped.
+    const canvasResized = params.canvasResized === true;
+    if (canvasResized) {
+      state.lastLayoutWidth = 0;
+      state.lastLayoutHeight = 0;
+      state.mixParamApplied = false;
+      state.displayCanvasId = null;
+      state.displayCanvasWidth = 0;
+      state.displayCanvasHeight = 0;
+      state.fullDisplayRequired = false;
+      state.stFailedKey = '';
+      state.stFailedAt = 0;
+    }
     await initMediaSdk({ width, height, fps });
     // Select the display size before the first viewport request. Keep a confirmed
     // surface stable during preflight so the editor's handle stays valid.
@@ -1089,7 +1103,7 @@ module.exports = function createSceneRpcHandlers(ctx) {
         state.pendingTransitionCleanups.set(oldCidKey, { ...outgoing, timer });
       }
     }
-    if ((clientSwitch || pendingSceneSwitchTransition) && state.usingLayoutScene) {
+    if ((clientSwitch || pendingSceneSwitchTransition || canvasResized) && state.usingLayoutScene) {
       await stSurfacePromise;
       sceneSwitch = await verifySceneViewport(state, callMediaSdk, applyLayoutCanvasViewport,
         width, height, warnScene);

@@ -1886,6 +1886,27 @@ impl StudioLiteApp {
                     self.mark_scene_dirty();
                 }
             }
+            LayerAction::AutoCropWindow => {
+                let hwnd = crate::win_client::hwnd_from_json(
+                    &self.active_scene().layers[pos].payload["hwnd"],
+                );
+                let insets = hwnd.and_then(crate::win_client::client_insets);
+                match insets {
+                    Some(edges) => {
+                        let layer = &mut self.active_scene_mut().layers[pos];
+                        let _ = layer.set_media_crop(edges);
+                        let updated = layer.clone();
+                        self.push_single_layer_transform(&updated);
+                        self.save_profile();
+                        self.host_notices.show_message(
+                            "Cropped to the game area (title bar and borders removed).",
+                        );
+                    }
+                    None => self.host_notices.show_message(
+                        "Could not measure that window. Make sure it is open and not minimised.",
+                    ),
+                }
+            }
             LayerAction::Fit
             | LayerAction::Fill
             | LayerAction::Stretch

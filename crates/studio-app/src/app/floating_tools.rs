@@ -6,6 +6,8 @@ use crate::obs_model::{canonical_avatar_key, try_reserve_avatar_pending};
 use std::time::Instant;
 
 const HOST_BOX_ID: &str = "rfdevv_host_say_v1";
+const SUBATHON_ID: &str = "rfdevv_subathon_v1";
+const SPOTLIGHT_ID: &str = "rfdevv_spotlight_v1";
 const BUBBLES_ID: &str = "rfdevv_bubbles_v1";
 const SOUNDBOARD_ID: &str = "rfdevv_soundboard_v1";
 
@@ -20,6 +22,176 @@ impl StudioLiteApp {
         if self.bubbles_window_open {
             self.ui_bubbles_window(ctx);
         }
+        if self.profile.subathon.window_open {
+            self.ui_subathon_window(ctx);
+        }
+        if self.gift_runtime.tick(Instant::now()) {
+            self.ui_spotlight_window(ctx);
+        }
+    }
+
+    fn ui_subathon_window(&mut self, ctx: &egui::Context) {
+        let s = self.profile.subathon.clone();
+        let size = f32::from(s.text_size);
+        let builder = egui::ViewportBuilder::default()
+            .with_title("Subathon timer")
+            .with_inner_size([size * 5.2 + 40.0, size * 1.9 + 30.0])
+            .with_min_inner_size([140.0, 60.0])
+            .with_always_on_top()
+            .with_decorations(false)
+            .with_transparent(s.transparent);
+        let id = egui::ViewportId::from_hash_of(SUBATHON_ID);
+        ctx.show_viewport_immediate(id, builder, |vp, _| {
+            if vp.input(|i| i.viewport().close_requested()) {
+                self.profile.subathon.window_open = false;
+                return;
+            }
+            let now = Instant::now();
+            let [r, g, b] = s.text_color;
+            let color = egui::Color32::from_rgb(r, g, b);
+            let left = self.subathon.remaining_secs();
+            let low = left <= 60 && self.subathon.is_running();
+            let frame = if s.transparent {
+                egui::Frame::NONE
+            } else {
+                egui::Frame::NONE.fill(egui::Color32::from_rgb(14, 18, 27))
+            };
+            egui::CentralPanel::default().frame(frame).show(vp, |ui| {
+                let area = ui.max_rect();
+                let drag = ui.interact(
+                    area,
+                    ui.id().with("sub_drag"),
+                    egui::Sense::click_and_drag(),
+                );
+                if drag.drag_started() {
+                    vp.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                }
+                drag.context_menu(|ui| {
+                    if ui.button("Close timer window").clicked() {
+                        self.profile.subathon.window_open = false;
+                        ui.close_menu();
+                    }
+                });
+                ui.painter().text(
+                    area.center() - egui::vec2(0.0, if s.show_label { size * 0.18 } else { 0.0 }),
+                    egui::Align2::CENTER_CENTER,
+                    crate::subathon::format_hms(left),
+                    egui::FontId::monospace(size),
+                    if low {
+                        egui::Color32::from_rgb(255, 90, 90)
+                    } else {
+                        color
+                    },
+                );
+                if s.show_label {
+                    let mut y = area.center().y + size * 0.55;
+                    for (t, text) in self.subathon.recent.iter().rev() {
+                        let age = now.duration_since(*t).as_secs_f32();
+                        let a = ((4.0 - age) / 1.0).clamp(0.0, 1.0);
+                        ui.painter().text(
+                            egui::pos2(area.center().x, y),
+                            egui::Align2::CENTER_CENTER,
+                            text,
+                            egui::FontId::proportional(size * 0.32),
+                            egui::Color32::from_rgba_unmultiplied(120, 255, 170, (a * 255.0) as u8),
+                        );
+                        y += size * 0.34;
+                        if y > area.bottom() {
+                            break;
+                        }
+                    }
+                }
+            });
+            vp.request_repaint_after(Duration::from_millis(250));
+        });
+    }
+
+    fn ui_spotlight_window(&mut self, ctx: &egui::Context) {
+        let Some(card) = self.gift_runtime.current.clone() else {
+            return;
+        };
+        self.request_overlay_image(&card.avatar_url);
+        self.request_overlay_image(&card.gift_icon_url);
+        let builder = egui::ViewportBuilder::default()
+            .with_title("Gift spotlight")
+            .with_maximized(true)
+            .with_always_on_top()
+            .with_decorations(false)
+            .with_transparent(true)
+            .with_mouse_passthrough(true);
+        let id = egui::ViewportId::from_hash_of(SPOTLIGHT_ID);
+        ctx.show_viewport_immediate(id, builder, |vp, _| {
+            let age = card.started.elapsed().as_secs_f32();
+            let life = f32::from(card.secs);
+            let alpha = crate::bubbles::bubble_alpha(age, life);
+            let a = |v: u8| (f32::from(v) * alpha) as u8;
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(vp, |ui| {
+                    let r = ui.max_rect();
+                    let p = ui.painter();
+                    p.rect_filled(r, 0.0, egui::Color32::from_black_alpha(a(190)));
+                    let side = (r.height() * 0.42).min(r.width() * 0.6);
+                    let c = egui::pos2(r.center().x, r.center().y - side * 0.18);
+                    let box_r = egui::Rect::from_center_size(c, egui::vec2(side, side));
+                    match self
+                        .avatar_textures
+                        .get(canonical_avatar_key(&card.avatar_url))
+                    {
+                        Some(t) if !card.avatar_url.is_empty() => {
+                            egui::Image::new((t.id(), box_r.size()))
+                                .corner_radius(side / 2.0)
+                                .tint(egui::Color32::from_white_alpha(a(255)))
+                                .paint_at(ui, box_r);
+                        }
+                        _ => {
+                            p.circle_filled(
+                                c,
+                                side / 2.0,
+                                egui::Color32::from_rgba_unmultiplied(70, 140, 255, a(200)),
+                            );
+                        }
+                    }
+                    p.circle_stroke(
+                        c,
+                        side / 2.0,
+                        egui::Stroke::new(
+                            side * 0.02,
+                            egui::Color32::from_rgba_unmultiplied(255, 255, 255, a(230)),
+                        ),
+                    );
+                    let name_y = c.y + side / 2.0 + side * 0.08;
+                    p.text(
+                        egui::pos2(c.x, name_y),
+                        egui::Align2::CENTER_TOP,
+                        &card.name,
+                        egui::FontId::proportional(side * 0.14),
+                        egui::Color32::from_white_alpha(a(255)),
+                    );
+                    p.text(
+                        egui::pos2(c.x, name_y + side * 0.18),
+                        egui::Align2::CENTER_TOP,
+                        format!("{} x{}", card.gift, card.count.max(1)),
+                        egui::FontId::proportional(side * 0.09),
+                        egui::Color32::from_rgba_unmultiplied(255, 214, 90, a(255)),
+                    );
+                    if let Some(t) = self
+                        .avatar_textures
+                        .get(canonical_avatar_key(&card.gift_icon_url))
+                        && !card.gift_icon_url.is_empty()
+                    {
+                        let g = side * 0.2;
+                        let gr = egui::Rect::from_center_size(
+                            egui::pos2(c.x, name_y + side * 0.42),
+                            egui::vec2(g, g),
+                        );
+                        egui::Image::new((t.id(), gr.size()))
+                            .tint(egui::Color32::from_white_alpha(a(255)))
+                            .paint_at(ui, gr);
+                    }
+                });
+            vp.request_repaint_after(Duration::from_millis(33));
+        });
     }
 
     fn request_overlay_image(&mut self, url: &str) {
@@ -110,6 +282,51 @@ impl StudioLiteApp {
                             ui.interact(area, ui.id().with("bubble_drag"), egui::Sense::drag());
                         if drag.drag_started() {
                             vp.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                        }
+                        let close = egui::Rect::from_min_size(
+                            area.right_top() + egui::vec2(-34.0, 6.0),
+                            egui::vec2(28.0, 22.0),
+                        );
+                        let resp =
+                            ui.interact(close, ui.id().with("bubble_close"), egui::Sense::click());
+                        ui.painter().rect_filled(
+                            close,
+                            6.0,
+                            if resp.hovered() {
+                                egui::Color32::from_rgb(200, 60, 60)
+                            } else {
+                                egui::Color32::from_white_alpha(28)
+                            },
+                        );
+                        ui.painter().text(
+                            close.center(),
+                            egui::Align2::CENTER_CENTER,
+                            "x",
+                            egui::FontId::proportional(14.0),
+                            egui::Color32::WHITE,
+                        );
+                        if resp.clicked() {
+                            self.bubbles_window_open = false;
+                        }
+                        let grip = egui::Rect::from_min_size(
+                            area.right_bottom() - egui::vec2(22.0, 22.0),
+                            egui::vec2(22.0, 22.0),
+                        );
+                        let g = ui.interact(grip, ui.id().with("bubble_grip"), egui::Sense::drag());
+                        for k in 1..=3 {
+                            let o = k as f32 * 5.0;
+                            ui.painter().line_segment(
+                                [
+                                    grip.right_bottom() - egui::vec2(o + 2.0, 3.0),
+                                    grip.right_bottom() - egui::vec2(3.0, o + 2.0),
+                                ],
+                                egui::Stroke::new(1.5_f32, egui::Color32::from_white_alpha(140)),
+                            );
+                        }
+                        if g.drag_started() {
+                            vp.send_viewport_cmd(egui::ViewportCommand::BeginResize(
+                                egui::ResizeDirection::SouthEast,
+                            ));
                         }
                     }
                     for b in &self.bubble_layer.bubbles {

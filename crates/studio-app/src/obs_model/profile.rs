@@ -113,6 +113,10 @@ pub struct ObsProfile {
     pub remote: crate::remote::RemoteSettings,
     #[serde(default)]
     pub bubbles: crate::bubbles::BubbleSettings,
+    #[serde(default)]
+    pub gift_actions: crate::gift_actions::GiftActionSettings,
+    #[serde(default)]
+    pub subathon: crate::subathon::SubathonSettings,
     #[serde(default = "default_true")]
     pub low_power_preview: bool,
     #[serde(default)]
@@ -329,6 +333,8 @@ impl Default for ObsProfile {
             soundboard: crate::soundboard::SoundboardSettings::default(),
             remote: crate::remote::RemoteSettings::default(),
             bubbles: crate::bubbles::BubbleSettings::default(),
+            gift_actions: crate::gift_actions::GiftActionSettings::default(),
+            subathon: crate::subathon::SubathonSettings::default(),
             low_power_preview: true,
             compatibility_preview: false,
             show_live_feed: true,

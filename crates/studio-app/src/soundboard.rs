@@ -105,12 +105,12 @@ pub const BUILTINS: [(&str, &str); 18] = [
 ];
 
 pub const PALETTE: [[u8; 3]; 6] = [
-    [59, 130, 246],
-    [16, 185, 129],
-    [245, 158, 11],
-    [239, 68, 68],
-    [168, 85, 247],
-    [236, 72, 153],
+    [41, 121, 255],
+    [0, 196, 140],
+    [255, 160, 20],
+    [255, 70, 95],
+    [170, 85, 255],
+    [255, 70, 175],
 ];
 
 // ---------------------------------------------------------------- synthesis
@@ -455,6 +455,17 @@ impl SoundboardRuntime {
         crate::tts::play::play_file_async(path, vol);
     }
 
+    /// Plays clips whose gift condition became true at this step of a combo stack.
+    pub fn play_for_gift_step(&self, s: &SoundboardSettings, gift: &str, prev: u64, now: u64) {
+        let before = match_gift(&s.clips, gift, prev);
+        for id in match_gift(&s.clips, gift, now) {
+            if prev == 0 || !before.contains(&id) {
+                self.play(s, &id);
+            }
+        }
+    }
+
+    #[allow(dead_code)]
     pub fn play_for_gift(&self, s: &SoundboardSettings, gift: &str, count: u64) {
         for id in match_gift(&s.clips, gift, count) {
             self.play(s, &id);
@@ -555,17 +566,41 @@ pub fn sound_grid(
                     format!("{}\n{}", c.name, c.hotkey)
                 };
                 let resp = ui.add_sized(
-                    [btn_w, 46.0],
+                    [btn_w, 52.0],
                     egui::Button::new(
                         egui::RichText::new(label)
-                            .size(12.0)
+                            .size(13.0)
+                            .strong()
                             .color(egui::Color32::WHITE),
                     )
-                    .fill(egui::Color32::from_rgb(r / 4 + 10, g / 4 + 10, b / 4 + 12))
+                    .fill(egui::Color32::from_rgb(
+                        (u16::from(r) * 85 / 100) as u8,
+                        (u16::from(g) * 85 / 100) as u8,
+                        (u16::from(b) * 85 / 100) as u8,
+                    ))
                     .stroke(egui::Stroke::NONE)
                     .corner_radius(12),
                 );
                 let rect = resp.rect;
+                // Glossy highlight on the upper half so the keys look lit, not flat.
+                let gloss = egui::Rect::from_min_max(
+                    rect.min + egui::vec2(3.0, 3.0),
+                    egui::pos2(rect.max.x - 3.0, rect.center().y),
+                );
+                ui.painter().rect_filled(
+                    gloss,
+                    egui::CornerRadius {
+                        nw: 10,
+                        ne: 10,
+                        sw: 4,
+                        se: 4,
+                    },
+                    egui::Color32::from_white_alpha(34),
+                );
+                if resp.hovered() {
+                    ui.painter()
+                        .rect_filled(rect, 12.0, egui::Color32::from_white_alpha(32));
+                }
                 let hot = resp.hovered() || *selected == Some(i);
                 if rgb {
                     // Sweep a hue around the border: four edge segments with offset hues.
@@ -610,7 +645,7 @@ pub fn sound_grid(
         });
     if rgb {
         ui.ctx()
-            .request_repaint_after(std::time::Duration::from_millis(40));
+            .request_repaint_after(std::time::Duration::from_millis(66));
     }
     played
 }
@@ -709,9 +744,7 @@ pub fn ui_soundboard_settings(
             out.open_window = true;
         }
     });
-    out.changed |= ui
-        .add(egui::Slider::new(&mut s.master_volume, 0..=100).text("Master volume"))
-        .changed();
+    out.changed |= crate::ui_kit::slider(ui, "Master volume", &mut s.master_volume, 0..=100);
     ui.add_space(4.0);
 
     egui::ScrollArea::vertical()
@@ -771,9 +804,7 @@ pub fn ui_soundboard_settings(
                 ui.label("Name");
                 out.changed |= ui.text_edit_singleline(&mut c.name).changed();
             });
-            out.changed |= ui
-                .add(egui::Slider::new(&mut c.volume, 0..=100).text("Volume"))
-                .changed();
+            out.changed |= crate::ui_kit::slider(ui, "Volume", &mut c.volume, 0..=100);
             ui.horizontal(|ui| {
                 ui.label("Shortcut");
                 let capturing = rt.capturing.as_deref() == Some(c.id.as_str());

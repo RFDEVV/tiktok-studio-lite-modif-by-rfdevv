@@ -111,8 +111,11 @@ test('synthesize reports network failures without throwing', async () => {
   });
   const g = await handlers['tts.synthesize']({ engine: 'google', text: 'hai' });
   assert.deepEqual([g.ok, g.error], [false, 'offline']);
-  const e = await handlers['tts.synthesize']({ engine: 'edge', text: 'hai' });
+  const e = await handlers['tts.synthesize']({ engine: 'edge', text: 'hai', fallback: false });
   assert.deepEqual([e.ok, e.error], [false, 'ws down']);
+  // With fallback enabled an Edge failure retries on Google instead of going silent.
+  const fb = await handlers['tts.synthesize']({ engine: 'edge', text: 'halo lagi', lang: 'id' });
+  assert.deepEqual([fb.ok, fb.error], [false, 'offline']);
   assert.equal((await handlers['tts.synthesize']({ text: '   ' })).ok, false);
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -123,4 +126,22 @@ test('listVoices exposes Gadis and Ardi for Edge', async () => {
   const edge = res.engines.find((x) => x.id === 'edge');
   assert.ok(edge.voices.some((v) => v.id === 'id-ID-GadisNeural'));
   assert.ok(edge.voices.some((v) => v.id === 'id-ID-ArdiNeural'));
+});
+
+test('edge failure falls back to Google audio and reports a warning', async () => {
+  const dir = tmpDir();
+  const handlers = createTts({
+    userDataDir: dir,
+    ttsDeps: {
+      httpsGetBinary: async () => Buffer.alloc(200, 1),
+      edgeSynthesize: async () => {
+        throw new Error('403');
+      },
+    },
+  });
+  const r = await handlers['tts.synthesize']({ engine: 'edge', text: 'selamat datang', lang: 'id' });
+  assert.equal(r.ok, true);
+  assert.equal(r.engine, 'google');
+  assert.equal(r.warning, '403');
+  fs.rmSync(dir, { recursive: true, force: true });
 });

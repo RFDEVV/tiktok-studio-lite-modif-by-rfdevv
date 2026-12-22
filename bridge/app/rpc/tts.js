@@ -11,10 +11,11 @@ const path = require('node:path');
 const tls = require('node:tls');
 
 const EDGE_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const EDGE_VERSION = '1-130.0.2849.68';
+const EDGE_VERSION = '1-143.0.3650.75';
+let edgeClockSkewMs = 0;
 const EDGE_HOST = 'speech.platform.bing.com';
 const EDGE_USER_AGENT =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0';
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0';
 const MAX_TEXT = 300;
 const MAX_CACHE_FILES = 64;
 const MAX_CACHE_BYTES = 50 * 1024 * 1024;
@@ -120,7 +121,7 @@ function buildSsml(n) {
   );
 }
 
-function secMsGec(nowMs = Date.now()) {
+function secMsGec(nowMs = Date.now() + edgeClockSkewMs) {
   let ticks = Math.floor(nowMs / 1000) + 11644473600;
   ticks -= ticks % 300;
   const filetime = BigInt(ticks) * 10000000n;
@@ -232,8 +233,22 @@ function parseWsFrames(buf) {
   return { frames, rest: buf.subarray(off) };
 }
 
-function edgeSynthesize(n, deps) {
+async function edgeSynthesize(n, deps) {
   if (deps.edgeSynthesize) return deps.edgeSynthesize(n);
+  try {
+    return await edgeAttempt(n);
+  } catch (e) {
+    // A wrong PC clock makes the token invalid (HTTP 403). The refusal carries the
+    // server time, so correct for the skew once and retry.
+    if (e && e.serverDateMs && Math.abs(e.serverDateMs - Date.now()) > 60000) {
+      edgeClockSkewMs = e.serverDateMs - Date.now();
+      return edgeAttempt(n);
+    }
+    throw e;
+  }
+}
+
+function edgeAttempt(n) {
   return new Promise((resolve, reject) => {
     const connectionId = crypto.randomBytes(16).toString('hex');
     const reqPath =
@@ -277,6 +292,9 @@ function edgeSynthesize(n, deps) {
           `Sec-WebSocket-Key: ${key}`,
           'Sec-WebSocket-Version: 13',
           'Origin: chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
+          'Accept-Encoding: identity',
+          'Accept-Language: en-US,en;q=0.9',
+          `Cookie: muid=${crypto.randomBytes(16).toString('hex').toUpperCase()};`,
           `User-Agent: ${EDGE_USER_AGENT}`,
           'Pragma: no-cache',
           'Cache-Control: no-cache',
@@ -293,7 +311,11 @@ function edgeSynthesize(n, deps) {
           if (end === -1) return;
           const head = buffered.subarray(0, end).toString('latin1');
           if (!/^HTTP\/1\.1 101/.test(head) || !head.includes(expectedAccept)) {
-            finish(new Error(`Edge TTS handshake refused: ${head.split('\r\n')[0]}`));
+            const err = new Error(`Edge TTS handshake refused: ${head.split('\r\n')[0]}`);
+            const dm = /^date:\s*(.+)$/im.exec(head);
+            const ms = dm ? Date.parse(dm[1]) : NaN;
+            if (Number.isFinite(ms)) err.serverDateMs = ms;
+            finish(err);
             return;
           }
           upgraded = true;
@@ -375,6 +397,8 @@ function pruneCache(dir) {
   }
 }
 
+const p0 = (params) => (params && typeof params === 'object' ? params : {});
+
 module.exports = function createTtsRpcHandlers(ctx) {
   const deps = ctx.ttsDeps || {};
   const cacheDir = path.join(ctx.userDataDir, 'tts_cache');
@@ -406,14 +430,29 @@ module.exports = function createTtsRpcHandlers(ctx) {
       if (inflight >= 3) return { ok: false, error: 'TTS busy' };
       inflight++;
       try {
-        const data =
-          n.engine === 'edge' ? await edgeSynthesize(n, deps) : await googleSynthesize(n, deps);
+        let data;
+        let usedEngine = n.engine;
+        let warning = '';
+        if (n.engine === 'edge') {
+          try {
+            data = await edgeSynthesize(n, deps);
+            if (!data || data.length < 64) throw new Error('Edge returned no audio');
+          } catch (edgeErr) {
+            // Never leave the stream silent: fall back to the free Google voice.
+            warning = String((edgeErr && edgeErr.message) || edgeErr).slice(0, 160);
+            if (p0(params).fallback === false) throw edgeErr;
+            data = await googleSynthesize({ ...n, lang: n.lang.split('-')[0] === n.lang ? n.lang : n.lang }, deps);
+            usedEngine = 'google';
+          }
+        } else {
+          data = await googleSynthesize(n, deps);
+        }
         if (!data || data.length < 64) throw new Error('TTS returned no audio');
         const tmp = `${file}.part`;
         fs.writeFileSync(tmp, data);
         fs.renameSync(tmp, file);
         pruneCache(cacheDir);
-        return { ok: true, path: file, mime: 'audio/mpeg', engine: n.engine, cached: false };
+        return { ok: true, path: file, mime: 'audio/mpeg', engine: usedEngine, cached: false, warning };
       } catch (e) {
         return { ok: false, error: String((e && e.message) || e).slice(0, 200) };
       } finally {

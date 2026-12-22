@@ -1077,6 +1077,29 @@ impl StudioLiteApp {
         });
     }
 
+    /// Runs the subathon clock; ends the LIVE when it reaches zero.
+    pub(super) fn subathon_tick(&mut self) {
+        let now = std::time::Instant::now();
+        if !self.is_live {
+            self.subathon_live_started = false;
+        } else if self.profile.subathon.enabled
+            && self.profile.subathon.auto_start
+            && !self.subathon_live_started
+        {
+            self.subathon_live_started = true;
+            if !self.subathon.is_running() {
+                self.subathon.start(&self.profile.subathon, now);
+            }
+        }
+        if self.subathon.tick(now) && self.profile.subathon.end_live_at_zero && self.is_live {
+            self.stop_live_broadcast();
+        }
+        if self.subathon.is_running() {
+            self.egui_ctx
+                .request_repaint_after(Duration::from_millis(250));
+        }
+    }
+
     pub(super) fn stop_live_broadcast(&mut self) {
         if let Some(flag) = self.live_stop_flag.take() {
             flag.store(true, Ordering::SeqCst);
@@ -1270,6 +1293,7 @@ impl StudioLiteApp {
     pub(super) fn drain_worker_messages(&mut self, ctx: &egui::Context) {
         self.soundboard.ensure_synced(&self.profile.soundboard);
         self.remote_tick();
+        self.subathon_tick();
         for clip_id in self.soundboard.drain_hotkeys() {
             self.soundboard.play(&self.profile.soundboard, &clip_id);
         }
@@ -2295,25 +2319,43 @@ impl StudioLiteApp {
                         }
                     }
                     self.receive_wishes(&data);
-                    if added > 0 && self.bubbles_window_open {
-                        let now = std::time::Instant::now();
-                        for index in appended_feed_items(&self.live_feed, added) {
+                    let now_i = std::time::Instant::now();
+                    let deltas = self.live_feed.take_gift_deltas();
+                    for d in &deltas {
+                        for crate::gift_actions::Fired::Clip(id) in
+                            self.gift_runtime
+                                .handle(&self.profile.gift_actions, d, now_i)
+                        {
+                            self.soundboard.play(&self.profile.soundboard, &id);
+                        }
+                        self.subathon.handle_gift(&self.profile.subathon, d, now_i);
+                        let prev = d.item.count.saturating_sub(d.delta_count);
+                        self.soundboard.play_for_gift_step(
+                            &self.profile.soundboard,
+                            &d.item.gift_name,
+                            prev,
+                            d.item.count,
+                        );
+                        if self.bubbles_window_open {
                             self.bubble_layer.push(
-                                &self.live_feed.items[index],
+                                &d.item,
                                 &self.profile.bubbles,
                                 self.bubble_box,
-                                now,
+                                now_i,
                             );
                         }
                     }
                     if added > 0 {
                         for index in appended_feed_items(&self.live_feed, added) {
                             let item = &self.live_feed.items[index];
-                            if item.kind == LiveFeedKind::Gift {
-                                self.soundboard.play_for_gift(
-                                    &self.profile.soundboard,
-                                    &item.gift_name,
-                                    item.count,
+                            self.subathon
+                                .handle_event(&self.profile.subathon, item.kind, now_i);
+                            if self.bubbles_window_open && item.kind != LiveFeedKind::Gift {
+                                self.bubble_layer.push(
+                                    item,
+                                    &self.profile.bubbles,
+                                    self.bubble_box,
+                                    now_i,
                                 );
                             }
                         }
@@ -2600,9 +2642,14 @@ impl StudioLiteApp {
                             LiveFeedKind::Follow => "follow",
                             LiveFeedKind::Share => "share",
                             LiveFeedKind::Join => "join",
+                            LiveFeedKind::Like => "like",
                             _ => "other",
                         },
                         "user": i.username,
+                        "avatar": i.avatar_url,
+                        "icon": i.gift_icon_url,
+                        "count": i.count,
+                        "diamonds": i.diamonds,
                         "text": if i.kind == LiveFeedKind::Gift {
                             format!("{} x{}", i.gift_name, i.count)
                         } else {
@@ -2618,7 +2665,38 @@ impl StudioLiteApp {
                 .iter()
                 .map(|c| json!({"id": c.id, "name": c.name, "color": c.color}))
                 .collect();
+            let board = |rows: Vec<&crate::obs_model::UserStat>,
+                         f: fn(&crate::obs_model::UserStat) -> u64| {
+                rows.into_iter()
+                    .map(|u| json!({"name": u.name, "avatar": u.avatar_url, "value": f(u)}))
+                    .collect::<Vec<_>>()
+            };
+            let b = &self.live_feed.board;
+            let scenes: Vec<_> = self
+                .profile
+                .scenes
+                .iter()
+                .enumerate()
+                .map(|(i, sc)| json!({"idx": i, "name": sc.name}))
+                .collect();
             srv.publish(&json!({
+                "followers": self.live_feed.follow_count,
+                "shares": self.live_feed.share_count,
+                "scenes": scenes,
+                "scene": self.profile.active_scene_idx,
+                "transition": {
+                    "kind": self.profile.transition.kind.bridge_key(),
+                    "ms": self.profile.transition.duration_ms,
+                },
+                "subathon": {
+                    "enabled": self.profile.subathon.enabled,
+                    "running": self.subathon.is_running(),
+                    "left": self.subathon.remaining_secs(),
+                    "added": self.subathon.added_secs,
+                },
+                "top_gifters": board(b.top_by(10, |u| u.diamonds), |u| u.diamonds),
+                "top_likers": board(b.top_by(10, |u| u.likes), |u| u.likes),
+                "top_chatters": board(b.top_by(10, |u| u.chats), |u| u.chats),
                 "live": self.is_live,
                 "viewers": self.live_feed.viewer_count,
                 "likes": self.live_feed.total_likes,
@@ -2652,6 +2730,32 @@ impl StudioLiteApp {
                 C::ReplyChat(text) if reply_ok && self.is_live => {
                     self.live_chat_draft = text;
                     self.send_live_chat_message();
+                }
+                C::SwitchScene(idx) if self.profile.remote.allow_live_control => {
+                    self.switch_scene(idx);
+                }
+                C::SetTransition { kind, ms } if self.profile.remote.allow_live_control => {
+                    use crate::obs_model::SceneTransitionKind as K;
+                    let k = match kind.as_str() {
+                        "cut" => Some(K::Cut),
+                        "fade" => Some(K::Fade),
+                        "slide" => Some(K::Slide),
+                        "swipe" => Some(K::Swipe),
+                        "fade_to_color" => Some(K::FadeToColor),
+                        _ => None,
+                    };
+                    if let Some(k) = k {
+                        self.profile.transition.kind = k;
+                        self.profile.transition.duration_ms = ms;
+                        self.save_profile();
+                    }
+                }
+                C::SubathonStart => self.subathon.start(&self.profile.subathon, now),
+                C::SubathonPause => self.subathon.pause(now),
+                C::SubathonReset => self.subathon.reset(&self.profile.subathon),
+                C::SubathonAdd(secs) => {
+                    self.subathon
+                        .add_secs(&self.profile.subathon, secs, "remote", now);
                 }
                 C::StartLive if self.profile.remote.allow_live_control && !self.is_live => {
                     self.start_live_broadcast();

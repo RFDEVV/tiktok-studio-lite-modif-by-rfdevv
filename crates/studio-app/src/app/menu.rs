@@ -495,6 +495,24 @@ impl StudioLiteApp {
                             self.refresh_sources();
                         }
                         ui.separator();
+                        for (label, tab) in [
+                            ("Speech / TTS...", SettingsTab::Speech),
+                            ("Soundboard...", SettingsTab::Sounds),
+                            ("Bubble overlay...", SettingsTab::Bubbles),
+                            ("Gift actions...", SettingsTab::GiftActions),
+                            ("Subathon timer...", SettingsTab::Subathon),
+                            ("Phone remote...", SettingsTab::Remote),
+                        ] {
+                            if menu_command(ui, label, true, None) {
+                                self.settings_tab = tab;
+                                self.show_settings_modal = true;
+                            }
+                        }
+                        if menu_command(ui, "Host speaking box", true, None) {
+                            self.host_say_open = !self.host_say_open;
+                            self.host_say_focused_once = false;
+                        }
+                        ui.separator();
                         if icon_label_button(
                             ui,
                             ObsIcon::CloudDownload,

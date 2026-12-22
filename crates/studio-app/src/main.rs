@@ -2,6 +2,7 @@
 
 mod app;
 mod bubbles;
+mod gift_actions;
 mod obs_icons;
 mod obs_model;
 mod obs_widgets;
@@ -9,7 +10,10 @@ mod remote;
 mod scale_filter;
 mod soundboard;
 mod source_render;
+mod subathon;
 mod tts;
+mod ui_kit;
+mod win_client;
 mod win_preview;
 
 use crate::app::{APP_WINDOW_TITLE, StudioLiteApp, resolve_project_root, run_headless_self_check};
@@ -61,6 +65,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size([1220.0, 760.0])
         .with_min_inner_size([940.0, 600.0])
+        // Needed so the floating overlays (bubbles, host box) can be truly see-through.
+        .with_transparent(true)
         .with_title(APP_WINDOW_TITLE);
     if let Some(icon) = &brand_icon {
         viewport = viewport.with_icon(Arc::new(egui::IconData {
