@@ -1,0 +1,11 @@
+{"fn":"classifyBandwidthLevel","args":[1000000]}
+{"fn":"classifyBandwidthLevel","args":[3500000]}
+{"fn":"classifyBandwidthLevel","args":[8000000]}
+{"fn":"computeDualReservationFactor","args":[3000000]}
+{"fn":"computeDualReservationFactor","args":[8000000]}
+{"fn":"computeDualReservationFactor","args":[15000000]}
+{"fn":"computeDualReservationFactor","args":[20000000]}
+{"fn":"recommendStreamProfileJson","args":[1200000,false,false]}
+{"fn":"recommendStreamProfileJson","args":[4000000,false,true]}
+{"fn":"recommendStreamProfileJson","args":[10000000,false,true]}
+{"fn":"recommendStreamProfileJson","args":[16000000,true,false]}

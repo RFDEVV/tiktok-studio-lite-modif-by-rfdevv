@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<title>RFDEVV Remote</title>
+<style>
+:root{--bg:#0b0f17;--card:#131a26;--line:#22304a;--txt:#e8eefc;--mut:#8ea0c0;--acc:#4c8dff;--ok:#22c55e;--bad:#ef4444}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+header b{font-size:16px;letter-spacing:.3px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mut)}.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+main{padding:14px 16px}.hide{display:none!important}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat small{color:var(--mut);display:block}.stat b{font-size:20px}
+button{font:inherit;color:var(--txt);border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px}
+button:active{transform:scale(.97)}button.p{background:var(--acc);border-color:var(--acc)}button.d{background:var(--bad);border-color:var(--bad)}
+.row{display:flex;gap:10px;margin:12px 0}.row>*{flex:1}
+input{width:100%;font:inherit;color:var(--txt);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.sb{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.sb button{min-height:64px;font-weight:600;border-width:2px}
+.feed{display:flex;flex-direction:column;gap:6px}.item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.item i{color:var(--acc);font-style:normal;font-weight:600}.item em{color:var(--mut);font-style:normal;font-size:12px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0e1420;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;background:none;flex-direction:column;gap:2px;font-size:11px;color:var(--mut);min-height:58px}
+nav button.on{color:var(--acc)}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pair{max-width:360px;margin:12vh auto;text-align:center}.pair input{text-align:center;font-size:28px;letter-spacing:8px}
+#err{color:var(--bad);min-height:22px;margin:8px 0}.mut{color:var(--mut)}
+.sheet{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;z-index:9}.sheet>div{background:var(--card);width:100%;padding:18px;border-radius:20px 20px 0 0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4"/><path d="M12 8v13M5 12v9h14v-9M8 8a2.5 2.5 0 1 1 4-2 2.5 2.5 0 1 1 4 2"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zM17 8a5 5 0 0 1 0 8"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+</defs></svg>
+
+<div id="pair" class="pair hide">
+  <h2>RFDEVV Remote</h2>
+  <p class="mut">Masukkan kode 6 digit dari aplikasi di komputer, lalu cocokkan dengan yang tampil di sana.</p>
+  <input id="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+  <div id="err"></div>
+  <button class="p" id="pairBtn" style="width:100%">Hubungkan</button>
+</div>
+
+<div id="app" class="hide">
+<header><span class="dot" id="dot"></span><b>RFDEVV Remote</b><span class="mut" id="status" style="margin-left:auto">offline</span></header>
+<main>
+<section id="t-live">
+  <div class="grid">
+    <div class="stat"><small>Penonton</small><b id="s-viewers">0</b></div>
+    <div class="stat"><small>Like</small><b id="s-likes">0</b></div>
+    <div class="stat"><small>Diamond</small><b id="s-diamonds">0</b></div>
+  </div>
+  <div class="row" id="liveBtns">
+    <button class="p" data-ask="start_live">Mulai LIVE</button>
+    <button class="d" data-ask="end_live">Akhiri LIVE</button>
+  </div>
+  <div class="row"><button id="ttsToggle"><svg><use href="#i-mic"/></svg><span id="ttsLabel">TTS</span></button><button data-cmd="tts_stop"><svg><use href="#i-stop"/></svg>Stop suara</button></div>
+</section>
+<section id="t-chat" class="hide">
+  <div class="row"><input id="reply" maxlength="200" placeholder="Balas / ketik untuk dibacakan"><button class="p" style="flex:0 0 52px" id="sendReply"><svg><use href="#i-send"/></svg></button></div>
+  <div class="row"><button id="speakBtn">Bacakan (TTS)</button></div>
+  <div class="feed" id="feed"></div>
+</section>
+<section id="t-gifts" class="hide"><div class="feed" id="gifts"></div></section>
+<section id="t-sound" class="hide">
+  <div class="row"><button data-cmd="stop_sounds"><svg><use href="#i-stop"/></svg>Stop semua suara</button></div>
+  <div class="sb" id="sb"></div>
+</section>
+</main>
+<nav id="nav">
+  <button data-tab="live" class="on"><svg><use href="#i-live"/></svg>Live</button>
+  <button data-tab="chat"><svg><use href="#i-chat"/></svg>Chat</button>
+  <button data-tab="gifts"><svg><use href="#i-gift"/></svg>Gift</button>
+  <button data-tab="sound"><svg><use href="#i-sound"/></svg>Sound</button>
+</nav>
+</div>
+<div class="sheet hide" id="sheet"><div><p id="askText"></p><div class="row"><button id="askNo">Batal</button><button class="p" id="askYes">Ya, lanjut</button></div></div></div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const PAL=['#3b82f6','#10b981','#f59e0b','#ef4444','#a855f7','#ec4899'];
+let token=null;try{token=localStorage.getItem('rfdevv_token')}catch(e){}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path,body){
+  const r=await fetch(path,{method:body?'POST':'GET',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(r.status===401){token=null;try{localStorage.removeItem('rfdevv_token')}catch(e){}show();throw new Error('auth')}
+  return r.json();
+}
+function show(){$('#pair').classList.toggle('hide',!!token);$('#app').classList.toggle('hide',!token)}
+const q=new URLSearchParams(location.search);if(q.get('c'))$('#code').value=q.get('c');
+$('#pairBtn').onclick=async()=>{
+  $('#err').textContent='';
+  try{
+    const r=await fetch('/api/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:$('#code').value.trim()})});
+    const j=await r.json();
+    if(j.token){token=j.token;try{localStorage.setItem('rfdevv_token',token)}catch(e){}history.replaceState(null,'',location.pathname);show();poll()}
+    else $('#err').textContent=r.status===429?'Terlalu banyak percobaan, tunggu 1 menit.':'Kode salah.';
+  }catch(e){$('#err').textContent='Tidak bisa terhubung ke komputer.'}
+};
+$$('#nav button').forEach(b=>b.onclick=()=>{
+  $$('#nav button').forEach(x=>x.classList.toggle('on',x===b));
+  ['live','chat','gifts','sound'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!==b.dataset.tab));
+});
+function cmd(c,extra){return api('/api/cmd',Object.assign({cmd:c},extra||{})).catch(()=>{})}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-cmd]');if(b){cmd(b.dataset.cmd);if(navigator.vibrate)navigator.vibrate(12)}
+  const a=e.target.closest('[data-ask]');if(a){
+    $('#askText').textContent=a.dataset.ask==='start_live'?'Mulai LIVE sekarang?':'Akhiri LIVE sekarang?';
+    $('#sheet').classList.remove('hide');$('#askYes').onclick=()=>{$('#sheet').classList.add('hide');cmd(a.dataset.ask)};
+  }
+});
+$('#askNo').onclick=()=>$('#sheet').classList.add('hide');
+$('#ttsToggle').onclick=()=>cmd('tts_toggle');
+$('#sendReply').onclick=()=>{const t=$('#reply').value.trim();if(t){cmd('reply',{text:t});$('#reply').value=''}};
+$('#speakBtn').onclick=()=>{const t=$('#reply').value.trim();if(t){cmd('tts_speak',{text:t});$('#reply').value=''}};
+$('#reply').addEventListener('keydown',e=>{if(e.key==='Enter')$('#sendReply').click()});
+let lastSb='';
+function render(s){
+  $('#dot').classList.toggle('on',!!s.live);$('#status').textContent=s.live?'LIVE':'offline';
+  $('#s-viewers').textContent=s.viewers??0;$('#s-likes').textContent=s.likes??0;$('#s-diamonds').textContent=s.diamonds??0;
+  $('#ttsLabel').textContent='TTS '+(s.tts?'aktif':'mati');$('#ttsToggle').style.borderColor=s.tts?'var(--ok)':'';
+  $('#liveBtns').classList.toggle('hide',!s.live_control);
+  const feed=s.feed||[];
+  $('#feed').innerHTML=feed.filter(x=>x.kind==='chat'||x.kind==='host').slice(-40).reverse().map(x=>`<div class="item"><i>${esc(x.user)}</i> ${esc(x.text)}</div>`).join('');
+  $('#gifts').innerHTML=feed.filter(x=>x.kind!=='chat'&&x.kind!=='host').slice(-40).reverse().map(x=>`<div class="item"><i>${esc(x.user)}</i> ${esc(x.text||x.kind)} <em>${esc(x.kind)}</em></div>`).join('');
+  const sig=JSON.stringify(s.clips||[]);
+  if(sig!==lastSb){lastSb=sig;$('#sb').innerHTML=(s.clips||[]).map(c=>`<button data-id="${esc(c.id)}" style="border-color:${PAL[c.color%6]}">${esc(c.name)}</button>`).join('')}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('#sb [data-id]');if(b){e.stopPropagation();cmd('play',{id:b.dataset.id});if(navigator.vibrate)navigator.vibrate(10)}},true);
+let busy=false;
+async function poll(){
+  if(!token||busy)return;busy=true;
+  try{render(await api('/api/state'))}catch(e){}
+  busy=false;
+}
+setInterval(()=>{if(!document.hidden)poll()},1500);show();poll();
+})();
+</script>
+</body>
+</html>

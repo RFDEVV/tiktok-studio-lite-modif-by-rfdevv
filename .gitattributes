@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+docs/** linguist-documentation
+reference-js/rust/*/index.cjs linguist-generated=true
+reference-js/rust/*/cases.jsonl linguist-generated=true
+reference-js/rust/*/recorded-from.json linguist-generated=true
+reference-js/rust/*/rust-anything.json linguist-generated=true

@@ -1,0 +1,10 @@
+{"fn":"computeClientTimeDiffMs","args":[1000,1200,1500]}
+{"fn":"evaluateAutoAdaptJson","args":["{\"cpuUsage\":0.45,\"memoryUsage\":0.55,\"gpu3dUsage\":0.60,\"renderNoStutterRatio\":0.99,\"encodeNoStutterRatio\":0.99,\"pushNoStutterRatio\":0.99,\"currentHeight\":1080,\"currentFps\":60,\"currentBitrateKbps\":6000,\"isPortrait\":false}"]}
+{"fn":"evaluateAutoAdaptJson","args":["{\"cpuUsage\":0.93,\"memoryUsage\":0.60,\"gpu3dUsage\":0.88,\"renderNoStutterRatio\":0.82,\"encodeNoStutterRatio\":0.85,\"pushNoStutterRatio\":0.98,\"currentHeight\":1080,\"currentFps\":60,\"currentBitrateKbps\":6000,\"isPortrait\":false}"]}
+{"fn":"evaluateAutoAdaptJson","args":["{\"cpuUsage\":0.40,\"memoryUsage\":0.50,\"gpu3dUsage\":0.50,\"renderNoStutterRatio\":0.99,\"encodeNoStutterRatio\":0.99,\"pushNoStutterRatio\":0.75,\"currentHeight\":720,\"currentFps\":30,\"currentBitrateKbps\":3000,\"isPortrait\":true}"]}
+{"fn":"evaluateAutoAdaptJson","args":["{\"cpuUsage\":0.95,\"currentWidth\":1920,\"currentHeight\":1080,\"currentFps\":30,\"currentBitrateKbps\":4500,\"isPortrait\":false}"]}
+{"fn":"evaluateAutoAdaptJson","args":["{\"pushNoStutterRatio\":0.5,\"currentHeight\":720,\"currentFps\":60,\"currentBitrateKbps\":4000,\"isPortrait\":false}"]}
+{"fn":"evaluateAutoAdaptJson","args":["{\"pushNoStutterRatio\":0.5,\"currentHeight\":480,\"currentFps\":30,\"currentBitrateKbps\":1200,\"isPortrait\":false}"]}
+{"fn":"evaluateAutoAdaptJson","args":["bad-json"]}
+{"fn":"evaluateAutoAdaptJson","args":["null"]}
+{"fn":"evaluateAutoAdaptJson","args":["123"]}

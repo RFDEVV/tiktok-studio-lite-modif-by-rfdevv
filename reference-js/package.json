@@ -1,0 +1,10 @@
+{
+  "name": "tiktok-studio-lite-reference-js",
+  "version": "1.41.2",
+  "private": true,
+  "description": "Reference streaming algorithm units extracted from TikTok LIVE Studio 1.41.2 for rust-anything behavioral verification",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
