@@ -56,7 +56,24 @@ pub(in crate::app) enum SettingsTab {
     Sounds,
     Remote,
     Bubbles,
+    GiftActions,
+    Subathon,
     About,
+}
+
+impl SettingsTab {
+    /// Pages reached from the Tools menu rather than the general Settings list.
+    pub(in crate::app) fn is_tool(self) -> bool {
+        matches!(
+            self,
+            Self::Speech
+                | Self::Sounds
+                | Self::Remote
+                | Self::Bubbles
+                | Self::GiftActions
+                | Self::Subathon
+        )
+    }
 }
 
 pub(in crate::app) const UNDO_STEPS: usize = 50;
@@ -95,6 +112,7 @@ pub(in crate::app) enum LayerAction {
     FlipV,
     Reset,
     ResetCrop,
+    AutoCropWindow,
     GroupIntoNewGroup,
     AssignToGroup(Option<usize>),
     PullIntoThisGroup(usize),
@@ -114,6 +132,11 @@ impl LayerAction {
             Self::Fit | Self::Center => !layer.locked,
             Self::Fill | Self::Stretch | Self::Reset => !layer.locked && !layer.ratio_locked,
             Self::ResetCrop => layer.kind.supports_crop() && !layer.locked && layer.has_crop(),
+            Self::AutoCropWindow => {
+                matches!(layer.kind, LayerKind::Window | LayerKind::Game)
+                    && !layer.locked
+                    && crate::win_client::hwnd_from_json(&layer.payload["hwnd"]).is_some()
+            }
             Self::GroupIntoNewGroup | Self::AssignToGroup(_) => layer.kind != LayerKind::Group,
             Self::PullIntoThisGroup(_) | Self::Ungroup => layer.kind == LayerKind::Group,
             _ => true,
@@ -862,6 +885,9 @@ pub struct StudioLiteApp {
     pub(in crate::app) host_say_focused_once: bool,
     pub(in crate::app) soundboard_window_open: bool,
     pub(in crate::app) bubbles_window_open: bool,
+    pub(in crate::app) gift_runtime: crate::gift_actions::GiftActionRuntime,
+    pub(in crate::app) subathon: crate::subathon::SubathonRuntime,
+    pub(in crate::app) subathon_live_started: bool,
     pub(in crate::app) bubbles_edit: bool,
     pub(in crate::app) bubble_layer: crate::bubbles::BubbleLayer,
     pub(in crate::app) bubble_box: egui::Vec2,
@@ -916,6 +942,7 @@ pub struct StudioLiteApp {
     pub(in crate::app) preview_worker: PreviewWorker,
     pub(in crate::app) last_preview_tick: Instant,
     pub(in crate::app) last_stage_phys_size: Option<(u32, u32)>,
+    pub(in crate::app) canvas_resized_pending: bool,
     pub(in crate::app) preview_resampler: crate::scale_filter::PreviewResampler,
     pub(in crate::app) editor_sampling: Option<(u32, u64)>,
     pub(in crate::app) sampling_seq: u64,
@@ -1275,6 +1302,9 @@ impl StudioLiteApp {
             host_say_focused_once: false,
             soundboard_window_open: false,
             bubbles_window_open: false,
+            gift_runtime: crate::gift_actions::GiftActionRuntime::default(),
+            subathon: crate::subathon::SubathonRuntime::default(),
+            subathon_live_started: false,
             bubbles_edit: true,
             bubble_layer: crate::bubbles::BubbleLayer::default(),
             bubble_box: egui::vec2(480.0, 360.0),
@@ -1319,6 +1349,7 @@ impl StudioLiteApp {
             preview_worker,
             last_preview_tick: Instant::now(),
             last_stage_phys_size: None,
+            canvas_resized_pending: false,
             preview_resampler: crate::scale_filter::PreviewResampler::default(),
             editor_sampling: None,
             sampling_seq: 0,

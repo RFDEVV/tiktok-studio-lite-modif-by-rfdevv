@@ -453,6 +453,7 @@ pub(in crate::app) fn layer_menu_items(
                 item(ui, label, action, true);
             }
             ui.separator();
+            item(ui, "Auto-crop to game area", AutoCropWindow, true);
             item(ui, "Reset Crop", ResetCrop, true);
         });
     });

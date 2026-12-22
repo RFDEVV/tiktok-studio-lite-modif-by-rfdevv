@@ -63,7 +63,11 @@ impl StudioLiteApp {
         show_studio_modal(
             ctx,
             "obs_settings_modal",
-            "Settings",
+            if self.settings_tab.is_tool() {
+                "Studio tools"
+            } else {
+                "Settings"
+            },
             Some(ObsIcon::Gear),
             584.0,
             &mut open,
@@ -72,19 +76,28 @@ impl StudioLiteApp {
                     // OBS-style left sidebar navigation
                     ui.vertical(|ui| {
                         ui.set_width(120.0);
-                        for (tab, lbl) in [
-                            (SettingsTab::Stream, "Stream"),
-                            (SettingsTab::Output, "Output"),
-                            (SettingsTab::Audio, "Audio"),
-                            (SettingsTab::Video, "Video"),
-                            (SettingsTab::AutoAdapt, "Adaptive"),
-                            (SettingsTab::Hotkeys, "Hotkeys"),
-                            (SettingsTab::Speech, "Speech (TTS)"),
-                            (SettingsTab::Sounds, "Soundboard"),
-                            (SettingsTab::Remote, "Phone remote"),
-                            (SettingsTab::Bubbles, "Bubble overlay"),
-                            (SettingsTab::About, "About / Legal"),
-                        ] {
+                        let tool_mode = self.settings_tab.is_tool();
+                        let tabs: &[(SettingsTab, &str)] = if tool_mode {
+                            &[
+                                (SettingsTab::Speech, "Speech (TTS)"),
+                                (SettingsTab::Sounds, "Soundboard"),
+                                (SettingsTab::Bubbles, "Bubble overlay"),
+                                (SettingsTab::GiftActions, "Gift actions"),
+                                (SettingsTab::Subathon, "Subathon timer"),
+                                (SettingsTab::Remote, "Phone remote"),
+                            ]
+                        } else {
+                            &[
+                                (SettingsTab::Stream, "Stream"),
+                                (SettingsTab::Output, "Output"),
+                                (SettingsTab::Audio, "Audio"),
+                                (SettingsTab::Video, "Video"),
+                                (SettingsTab::AutoAdapt, "Adaptive"),
+                                (SettingsTab::Hotkeys, "Hotkeys"),
+                                (SettingsTab::About, "About / Legal"),
+                            ]
+                        };
+                        for &(tab, lbl) in tabs {
                             let sel = self.settings_tab == tab;
                             let btn = egui::Button::new(
                                 RichText::new(lbl)
@@ -730,6 +743,7 @@ impl StudioLiteApp {
                                     ui,
                                     &mut self.profile.tts,
                                     self.tts.queue_len(),
+                                    &self.tts.status(),
                                     &mut self.tts_test_text,
                                 );
                                 if out.changed {
@@ -805,6 +819,46 @@ impl StudioLiteApp {
                                 ui.small("Drag the window to place it, resize it to set the bubble area. Turn off Edit area to make it click-through. Capture it in OBS-style with Window Capture.");
                                 ui.separator();
                                 if crate::bubbles::ui_bubble_settings(ui, &mut self.profile.bubbles) {
+                                    self.save_profile();
+                                }
+                            }
+                            SettingsTab::Subathon => {
+                                let out = crate::subathon::ui_subathon(
+                                    ui,
+                                    &mut self.profile.subathon,
+                                    &self.subathon,
+                                );
+                                let now = std::time::Instant::now();
+                                if out.start {
+                                    self.subathon.start(&self.profile.subathon, now);
+                                }
+                                if out.pause {
+                                    self.subathon.pause(now);
+                                }
+                                if out.reset {
+                                    self.subathon.reset(&self.profile.subathon);
+                                }
+                                if let Some(secs) = out.add_secs {
+                                    self.subathon
+                                        .add_secs(&self.profile.subathon, secs, "manual", now);
+                                }
+                                if out.changed {
+                                    self.save_profile();
+                                }
+                            }
+                            SettingsTab::GiftActions => {
+                                let clips: Vec<(String, String)> = self
+                                    .profile
+                                    .soundboard
+                                    .clips
+                                    .iter()
+                                    .map(|c| (c.id.clone(), c.name.clone()))
+                                    .collect();
+                                if crate::gift_actions::ui_gift_actions(
+                                    ui,
+                                    &mut self.profile.gift_actions,
+                                    &clips,
+                                ) {
                                     self.save_profile();
                                 }
                             }
@@ -923,5 +977,9 @@ impl StudioLiteApp {
             self.capturing_hotkey = None;
         }
         self.show_settings_modal = open;
+        if !open && self.settings_tab.is_tool() {
+            // Next time Settings opens from the File menu it starts on a general page.
+            self.settings_tab = SettingsTab::Stream;
+        }
     }
 }

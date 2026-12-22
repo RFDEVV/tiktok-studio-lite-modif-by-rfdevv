@@ -363,18 +363,10 @@ pub fn ui_bubble_settings(ui: &mut egui::Ui, s: &mut BubbleSettings) -> bool {
     ch |= ui.checkbox(&mut s.show_shares, "Shares").changed();
     ch |= ui.checkbox(&mut s.show_joins, "Joins").changed();
     ch |= ui.checkbox(&mut s.avatars, "Profile pictures").changed();
-    ch |= ui
-        .add(egui::Slider::new(&mut s.max_visible, 1..=20).text("Max bubbles"))
-        .changed();
-    ch |= ui
-        .add(egui::Slider::new(&mut s.lifetime_secs, 2..=30).text("Seconds on screen"))
-        .changed();
-    ch |= ui
-        .add(egui::Slider::new(&mut s.font_size, 11..=40).text("Text size"))
-        .changed();
-    ch |= ui
-        .add(egui::Slider::new(&mut s.background_alpha, 0..=255).text("Bubble opacity"))
-        .changed();
+    ch |= crate::ui_kit::slider(ui, "Max bubbles", &mut s.max_visible, 1..=20);
+    ch |= crate::ui_kit::slider(ui, "Seconds on screen", &mut s.lifetime_secs, 2..=30);
+    ch |= crate::ui_kit::slider(ui, "Text size", &mut s.font_size, 11..=40);
+    ch |= crate::ui_kit::slider(ui, "Bubble opacity", &mut s.background_alpha, 0..=255);
     ch
 }
 

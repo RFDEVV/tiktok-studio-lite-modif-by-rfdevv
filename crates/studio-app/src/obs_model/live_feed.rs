@@ -339,6 +339,15 @@ impl LiveFeedSettings {
     }
 }
 
+/// One step of a gift: `item` carries the running totals of its combo stack,
+/// `delta_count` / `delta_diamonds` only what this event added.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GiftDelta {
+    pub item: LiveFeedItem,
+    pub delta_count: u64,
+    pub delta_diamonds: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveFeedItem {
     pub id: String,
@@ -522,9 +531,70 @@ fn fallback_item_seq(index: usize, item: &LiveFeedItem) -> u64 {
     h
 }
 
+/// Per-viewer totals for the current LIVE, used by the Activity page.
+#[derive(Debug, Clone, Default)]
+pub struct UserStat {
+    pub name: String,
+    pub avatar_url: String,
+    pub diamonds: u64,
+    pub gifts: u64,
+    pub likes: u64,
+    pub chats: u64,
+}
+
+const MAX_BOARD_USERS: usize = 1500;
+
+#[derive(Debug, Clone, Default)]
+pub struct Leaderboard {
+    users: HashMap<String, UserStat>,
+}
+
+impl Leaderboard {
+    pub fn clear(&mut self) {
+        self.users.clear();
+    }
+
+    pub fn touch(&mut self, user_id: &str, name: &str, avatar: &str) -> &mut UserStat {
+        let key = if user_id.is_empty() { name } else { user_id }.to_string();
+        if !self.users.contains_key(&key) && self.users.len() >= MAX_BOARD_USERS {
+            // Drop the least active viewer so memory stays bounded on huge streams.
+            if let Some(weakest) = self
+                .users
+                .iter()
+                .min_by_key(|(_, u)| u.diamonds * 50 + u.likes + u.chats * 5)
+                .map(|(k, _)| k.clone())
+            {
+                self.users.remove(&weakest);
+            }
+        }
+        let e = self.users.entry(key).or_default();
+        if e.name != name {
+            name.clone_into(&mut e.name);
+        }
+        if e.avatar_url.is_empty() && !avatar.is_empty() {
+            avatar.clone_into(&mut e.avatar_url);
+        }
+        e
+    }
+
+    pub fn top_by(&self, n: usize, score: impl Fn(&UserStat) -> u64) -> Vec<&UserStat> {
+        let mut v: Vec<(&UserStat, u64)> = self
+            .users
+            .values()
+            .map(|u| (u, score(u)))
+            .filter(|(_, sc)| *sc > 0)
+            .collect();
+        v.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.name.cmp(&b.0.name)));
+        v.into_iter().take(n).map(|(u, _)| u).collect()
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct LiveFeedState {
     pub items: VecDeque<LiveFeedItem>,
+    pub board: Leaderboard,
+    /// Newly received gift units (combo steps included), drained by the app each batch.
+    pub gift_deltas: Vec<GiftDelta>,
     item_seqs: VecDeque<u64>,
     pub height_cache: FeedHeightCache,
     liked_users: VecDeque<String>,
@@ -592,6 +662,7 @@ impl LiveFeedState {
         self.height_cache.clear();
         self.liked_users.clear();
         self.liked_users_set.clear();
+        self.board.clear();
         self.unread_while_scrolled = 0;
     }
 
@@ -609,6 +680,24 @@ impl LiveFeedState {
             self.liked_users_set.len(),
             self.known_user_avatar_order.len(),
         )
+    }
+
+    fn record_gift_delta(&mut self, d: GiftDelta) {
+        {
+            let st = self
+                .board
+                .touch(&d.item.user_id, &d.item.username, &d.item.avatar_url);
+            st.diamonds += d.delta_diamonds;
+            st.gifts += d.delta_count;
+        }
+        if self.gift_deltas.len() >= 256 {
+            self.gift_deltas.remove(0);
+        }
+        self.gift_deltas.push(d);
+    }
+
+    pub fn take_gift_deltas(&mut self) -> Vec<GiftDelta> {
+        std::mem::take(&mut self.gift_deltas)
     }
 
     fn push_bounded(&mut self, item: LiveFeedItem) {
@@ -756,6 +845,16 @@ impl LiveFeedState {
             let fan_tier = ev["fanTier"].as_str().unwrap_or("").trim().to_string();
 
             match kind_str {
+                "chat" if !text.is_empty() => {
+                    self.board.touch(&user_id, &username, &avatar_url).chats += 1;
+                }
+                "like" => {
+                    let n = ev["count"].as_u64().unwrap_or(1).max(1);
+                    self.board.touch(&user_id, &username, &avatar_url).likes += n;
+                }
+                _ => {}
+            }
+            match kind_str {
                 "chat" => {
                     if text.is_empty() {
                         continue;
@@ -810,6 +909,7 @@ impl LiveFeedState {
                     let merged = if is_combo {
                         let mut did_merge = false;
                         let mut layout_changed_idx = None;
+                        let mut snapshot: Option<GiftDelta> = None;
                         let total = self.items.len();
                         let start = total.saturating_sub(40);
                         for idx in (start..total).rev() {
@@ -837,9 +937,19 @@ impl LiveFeedState {
                                 {
                                     layout_changed_idx = Some(idx);
                                 }
+                                snapshot = Some(GiftDelta {
+                                    delta_count: existing.count.saturating_sub(prev_count),
+                                    delta_diamonds: existing.diamonds.saturating_sub(prev_diamonds),
+                                    item: existing.clone(),
+                                });
                                 did_merge = true;
                                 break;
                             }
+                        }
+                        if let Some(snap) = snapshot
+                            && (snap.delta_count > 0 || snap.delta_diamonds > 0)
+                        {
+                            self.record_gift_delta(snap);
                         }
                         if let Some(idx) = layout_changed_idx
                             && idx < self.item_seqs.len()
@@ -881,6 +991,13 @@ impl LiveFeedState {
                             badge_level,
                             fan_tier,
                         });
+                        if let Some(item) = self.items.back().cloned() {
+                            self.record_gift_delta(GiftDelta {
+                                delta_count: item.count,
+                                delta_diamonds: item.diamonds,
+                                item,
+                            });
+                        }
                         added += 1;
                     }
                 }

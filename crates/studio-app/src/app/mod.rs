@@ -146,8 +146,19 @@ pub(crate) use state::{
 };
 
 impl eframe::App for StudioLiteApp {
+    /// Fully clear so detached overlay windows are transparent. The main window repaints
+    /// its own opaque background every frame (see `update`).
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        [0.0, 0.0, 0.0, 0.0]
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         use studio_core::diagnostic_log::{Phase, ui_phase};
+        ctx.layer_painter(egui::LayerId::background()).rect_filled(
+            ctx.screen_rect(),
+            0.0,
+            egui::Color32::from_rgb(14, 17, 25),
+        );
         ui_phase(Phase::Input);
         if !self.win32_icons_applied
             && let Some(icons) = &self.win32_window_icons

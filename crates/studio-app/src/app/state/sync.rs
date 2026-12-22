@@ -250,6 +250,7 @@ impl StudioLiteApp {
 
         let width = self.profile.width;
         let height = self.profile.height;
+        let canvas_resized = std::mem::take(&mut self.canvas_resized_pending);
         let fps = self.profile.fps;
         let preview_enabled = self.profile.preview_enabled;
         let compatibility = self.profile.compatibility_preview;
@@ -306,6 +307,7 @@ impl StudioLiteApp {
                     "transition": transition_json,
                     "width": width,
                     "height": height,
+                    "canvasResized": canvas_resized,
                     "fps": fps,
                     "previewEnabled": preview_enabled,
                     "compactPreview": compact_preview,
@@ -1302,10 +1304,13 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
         let resized = self.profile.resize_canvas(width, height);
         if resized {
             self.last_stage_phys_size = None;
+            self.canvas_resized_pending = true;
             self.resize_scene_history(old_size);
         }
         self.mark_scene_dirty();
-        if resized && self.studio_mode {
+        if resized {
+            // Always push the new size to the engine right away, in every mode, so the
+            // preview never keeps rendering at the previous resolution.
             self.trigger_scene_sync();
         }
     }

@@ -38,6 +38,7 @@ pub fn ui_tts_settings(
     ui: &mut egui::Ui,
     s: &mut TtsSettings,
     queue_len: usize,
+    status: &str,
     test_buf: &mut String,
 ) -> TtsUiOutput {
     let mut out = TtsUiOutput::default();
@@ -50,41 +51,37 @@ pub fn ui_tts_settings(
                 .checkbox(&mut s.enabled, "Read LIVE activity aloud (TTS)")
                 .changed();
             ui.small(format!("Waiting in queue: {queue_len}"));
+            if !status.is_empty() {
+                ui.colored_label(egui::Color32::from_rgb(255, 170, 90), status);
+            }
 
             section(ui, "Voice");
-            egui::ComboBox::from_label("Engine")
-                .selected_text(s.engine.label())
-                .show_ui(ui, |ui| {
-                    for e in TtsEngine::ALL {
-                        out.changed |= ui.selectable_value(&mut s.engine, e, e.label()).changed();
-                    }
-                });
+            crate::ui_kit::combo(ui, "Engine", s.engine.label(), |ui| {
+                for e in TtsEngine::ALL {
+                    out.changed |= ui.selectable_value(&mut s.engine, e, e.label()).changed();
+                }
+            });
             if s.engine != TtsEngine::Offline {
                 let label = super::LANGUAGES
                     .iter()
                     .find(|l| l.0 == s.language)
                     .map_or("Indonesia", |l| l.1);
-                egui::ComboBox::from_label("Language")
-                    .selected_text(label)
-                    .show_ui(ui, |ui| {
-                        for l in super::LANGUAGES {
-                            out.changed |= ui
-                                .selectable_value(&mut s.language, l.0.to_string(), l.1)
-                                .changed();
-                        }
-                    });
+                crate::ui_kit::combo(ui, "Language", label, |ui| {
+                    for l in super::LANGUAGES {
+                        out.changed |= ui
+                            .selectable_value(&mut s.language, l.0.to_string(), l.1)
+                            .changed();
+                    }
+                });
             }
             if s.engine == TtsEngine::Google {
                 ui.small("Google has one (female) voice per language. For a male voice choose Microsoft Edge.");
             } else {
-                egui::ComboBox::from_label("Preset")
-                    .selected_text(s.preset.label())
-                    .show_ui(ui, |ui| {
-                        for p in VoicePreset::ALL {
-                            out.changed |=
-                                ui.selectable_value(&mut s.preset, p, p.label()).changed();
-                        }
-                    });
+                crate::ui_kit::combo(ui, "Voice", s.preset.label(), |ui| {
+                    for p in VoicePreset::ALL {
+                        out.changed |= ui.selectable_value(&mut s.preset, p, p.label()).changed();
+                    }
+                });
             }
             ui.horizontal(|ui| {
                 ui.label("Voice id");
@@ -100,15 +97,9 @@ pub fn ui_tts_settings(
                     )
                     .changed();
             });
-            out.changed |= ui
-                .add(egui::Slider::new(&mut s.rate, -50..=100).text("Speed %"))
-                .changed();
-            out.changed |= ui
-                .add(egui::Slider::new(&mut s.pitch, -50..=50).text("Pitch %"))
-                .changed();
-            out.changed |= ui
-                .add(egui::Slider::new(&mut s.volume, 0..=100).text("Volume"))
-                .changed();
+            out.changed |= crate::ui_kit::slider(ui, "Speed %", &mut s.rate, -50..=100);
+            out.changed |= crate::ui_kit::slider(ui, "Pitch %", &mut s.pitch, -50..=50);
+            out.changed |= crate::ui_kit::slider(ui, "Volume", &mut s.volume, 0..=100);
 
             section(ui, "What to read");
             out.changed |= ui.checkbox(&mut s.read_comments, "Viewer comments").changed();
@@ -148,21 +139,11 @@ pub fn ui_tts_settings(
             out.changed |= ui
                 .checkbox(&mut s.skip_repeats, "Skip repeated comments (20 s)")
                 .changed();
-            out.changed |= ui
-                .add(egui::Slider::new(&mut s.max_chars, 20..=300).text("Max characters"))
-                .changed();
-            out.changed |= ui
-                .add(egui::Slider::new(&mut s.min_chars, 1..=20).text("Min characters"))
-                .changed();
-            out.changed |= ui
-                .add(egui::Slider::new(&mut s.name_max_chars, 6..=40).text("Max name length"))
-                .changed();
-            out.changed |= ui
-                .add(egui::Slider::new(&mut s.same_user_cooldown_secs, 0..=60).text("Same viewer wait (s)"))
-                .changed();
-            out.changed |= ui
-                .add(egui::Slider::new(&mut s.queue_max, 1..=30).text("Queue size"))
-                .changed();
+            out.changed |= crate::ui_kit::slider(ui, "Max characters", &mut s.max_chars, 20..=300);
+            out.changed |= crate::ui_kit::slider(ui, "Min characters", &mut s.min_chars, 1..=20);
+            out.changed |= crate::ui_kit::slider(ui, "Max name length", &mut s.name_max_chars, 6..=40);
+            out.changed |= crate::ui_kit::slider(ui, "Same viewer wait (s)", &mut s.same_user_cooldown_secs, 0..=60);
+            out.changed |= crate::ui_kit::slider(ui, "Queue size", &mut s.queue_max, 1..=30);
             ui.label("Blocked words (comma separated)");
             out.changed |= ui
                 .add(egui::TextEdit::multiline(&mut s.blocked_words).desired_rows(2).desired_width(f32::INFINITY))
@@ -177,9 +158,7 @@ pub fn ui_tts_settings(
                 ui.label("Text color");
                 out.changed |= ui.color_edit_button_srgb(&mut s.host_text_color).changed();
             });
-            out.changed |= ui
-                .add(egui::Slider::new(&mut s.host_text_size, 12..=72).text("Text size"))
-                .changed();
+            out.changed |= crate::ui_kit::slider(ui, "Text size", &mut s.host_text_size, 12..=72);
             if ui.button("Open / close host box").clicked() {
                 out.toggle_host_box = true;
             }

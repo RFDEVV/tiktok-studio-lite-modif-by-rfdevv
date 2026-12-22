@@ -51,6 +51,12 @@ pub enum RemoteCommand {
     ReplyChat(String),
     PlayClip(String),
     StopSounds,
+    SwitchScene(usize),
+    SetTransition { kind: String, ms: u32 },
+    SubathonStart,
+    SubathonPause,
+    SubathonReset,
+    SubathonAdd(i64),
 }
 
 struct Inner {
@@ -305,6 +311,20 @@ fn handle(inner: &Inner, stream: &mut TcpStream) {
                             .as_str()
                             .map(|s| RemoteCommand::PlayClip(s.chars().take(40).collect())),
                         "stop_sounds" => Some(RemoteCommand::StopSounds),
+                        "scene" => v["idx"]
+                            .as_u64()
+                            .filter(|i| *i < 200)
+                            .map(|i| RemoteCommand::SwitchScene(i as usize)),
+                        "transition" => Some(RemoteCommand::SetTransition {
+                            kind: v["kind"].as_str().unwrap_or("").chars().take(24).collect(),
+                            ms: v["ms"].as_u64().unwrap_or(300).clamp(50, 5000) as u32,
+                        }),
+                        "subathon_start" => Some(RemoteCommand::SubathonStart),
+                        "subathon_pause" => Some(RemoteCommand::SubathonPause),
+                        "subathon_reset" => Some(RemoteCommand::SubathonReset),
+                        "subathon_add" => v["secs"]
+                            .as_i64()
+                            .map(|s| RemoteCommand::SubathonAdd(s.clamp(-3600, 3600))),
                         _ => None,
                     };
                     match cmd {

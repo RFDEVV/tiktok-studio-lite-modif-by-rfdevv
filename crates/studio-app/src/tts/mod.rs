@@ -684,6 +684,16 @@ pub fn sapi_script(text_file: &str, voice: &str, rate: i32, volume: u8) -> Strin
 struct Shared {
     queue: Mutex<SpeechQueue>,
     wake: Condvar,
+    /// Last problem the worker hit (empty = fine). Shown in the Speech settings.
+    status: Mutex<String>,
+}
+
+impl Shared {
+    fn set_status(&self, msg: &str) {
+        if let Ok(mut s) = self.status.lock() {
+            msg.clone_into(&mut s);
+        }
+    }
 }
 
 type WorkerConfig = (VoiceParams, Option<Arc<BridgeClient>>, std::path::PathBuf);
@@ -724,6 +734,14 @@ impl TtsRuntime {
             g.0 = voice_params(s);
             g.1 = client;
         }
+    }
+
+    pub fn status(&self) -> String {
+        self.shared
+            .status
+            .lock()
+            .map(|s| s.clone())
+            .unwrap_or_default()
     }
 
     pub fn queue_len(&self) -> usize {
@@ -797,7 +815,7 @@ fn worker_loop(
             Ok(g) => (g.0.clone(), g.1.clone(), g.2.clone()),
             Err(_) => return,
         };
-        speak_blocking(&next.text, &voice, client.as_deref(), &root, || {
+        speak_blocking(shared, &next.text, &voice, client.as_deref(), &root, || {
             generation.load(Ordering::SeqCst) != gen_at_start
         });
         std::thread::sleep(Duration::from_millis(120));
@@ -805,32 +823,61 @@ fn worker_loop(
 }
 
 fn speak_blocking(
+    shared: &Shared,
     text: &str,
     v: &VoiceParams,
     client: Option<&BridgeClient>,
     project_root: &std::path::Path,
     cancelled: impl Fn() -> bool,
 ) {
-    match v.engine {
-        TtsEngine::Offline => play::speak_sapi(text, v, project_root, &cancelled),
-        _ => {
-            let Some(client) = client else {
-                return;
-            };
-            let Ok(res) = client.call(
-                "tts.synthesize",
-                bridge_params(text, v),
-                Duration::from_secs(15),
-            ) else {
-                return;
-            };
-            if cancelled() || !res["ok"].as_bool().unwrap_or(false) {
-                return;
-            }
-            if let Some(path) = res["path"].as_str() {
-                play::play_file_blocking(std::path::Path::new(path), v.volume);
-            }
+    if v.engine == TtsEngine::Offline {
+        play::speak_sapi(text, v, project_root, &cancelled);
+        shared.set_status("");
+        return;
+    }
+    // Online voices need the bridge. If it is not up, or the request fails, speak with the
+    // offline Windows voice instead so the stream is never silent.
+    let fail = |why: String| {
+        shared.set_status(&why);
+        if !cancelled() {
+            play::speak_sapi(text, v, project_root, &cancelled);
         }
+    };
+    let Some(client) = client else {
+        fail("Online voice unavailable (engine not connected). Using the offline voice.".into());
+        return;
+    };
+    let res = match client.call(
+        "tts.synthesize",
+        bridge_params(text, v),
+        Duration::from_secs(35),
+    ) {
+        Ok(r) => r,
+        Err(e) => {
+            fail(format!(
+                "Online voice failed: {e}. Using the offline voice."
+            ));
+            return;
+        }
+    };
+    if cancelled() {
+        return;
+    }
+    if !res["ok"].as_bool().unwrap_or(false) {
+        let err = res["error"].as_str().unwrap_or("unknown error");
+        fail(format!(
+            "Online voice failed: {err}. Using the offline voice."
+        ));
+        return;
+    }
+    match res["warning"].as_str() {
+        Some(w) if !w.is_empty() => shared.set_status(&format!(
+            "Microsoft Edge voice was refused ({w}); the Google voice was used instead."
+        )),
+        _ => shared.set_status(""),
+    }
+    if let Some(path) = res["path"].as_str() {
+        play::play_file_blocking(std::path::Path::new(path), v.volume);
     }
 }
 
