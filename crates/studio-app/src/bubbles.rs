@@ -41,7 +41,7 @@ impl Default for BubbleSettings {
             lifetime_secs: 8,
             font_size: 16,
             avatars: true,
-            background_alpha: 255,
+            background_alpha: 0,
             css: String::new(),
         }
     }
@@ -521,34 +521,44 @@ pub fn paint_bubble(
     let fs = lay.fs;
     let pad = lay.pad;
     let cr = st.radius.min(rect.height() / 2.0);
-    let opacity = alpha * (f32::from(s.background_alpha) / 255.0);
+    // Empty CSS = always transparent box (text/avatar only). Custom CSS uses Box opacity slider.
+    let box_a = if s.css.trim().is_empty() {
+        0.0
+    } else {
+        alpha * (f32::from(s.background_alpha) / 255.0)
+    };
 
-    if st.shadow {
+    if st.shadow && box_a > 0.01 {
         for (grow, a) in [(9.0_f32, 10u8), (5.0, 16), (2.0, 24)] {
             painter.rect_filled(
                 rect.expand(grow).translate(egui::vec2(0.0, 3.0)),
                 cr + grow,
-                egui::Color32::from_black_alpha((f32::from(a) * alpha) as u8),
+                egui::Color32::from_black_alpha((f32::from(a) * box_a) as u8),
             );
         }
     }
-    painter.rect_filled(rect, cr, rgba(st.bg, opacity));
-    if let Some([top, bot]) = st.gradient {
-        // Two-tone: bottom colour as the base, top colour over the upper half.
-        painter.rect_filled(rect, cr, rgba(bot, opacity));
-        let upper = egui::Rect::from_min_max(rect.min, egui::pos2(rect.right(), rect.center().y));
-        painter.rect_filled(
-            upper,
-            egui::CornerRadius {
-                nw: cr as u8,
-                ne: cr as u8,
-                sw: 0,
-                se: 0,
-            },
-            rgba(top, opacity * 0.85),
-        );
+    if box_a > 0.0 {
+        painter.rect_filled(rect, cr, rgba(st.bg, box_a));
     }
-    if st.glass {
+    if let Some([top, bot]) = st.gradient {
+        if box_a > 0.0 {
+            // Two-tone: bottom colour as the base, top colour over the upper half.
+            painter.rect_filled(rect, cr, rgba(bot, box_a));
+            let upper =
+                egui::Rect::from_min_max(rect.min, egui::pos2(rect.right(), rect.center().y));
+            painter.rect_filled(
+                upper,
+                egui::CornerRadius {
+                    nw: cr as u8,
+                    ne: cr as u8,
+                    sw: 0,
+                    se: 0,
+                },
+                rgba(top, box_a * 0.85),
+            );
+        }
+    }
+    if st.glass && box_a > 0.0 {
         // Specular sheen on the upper half, like iOS liquid glass.
         let sheen = egui::Rect::from_min_max(
             rect.min + egui::vec2(1.5, 1.5),
@@ -562,7 +572,7 @@ pub fn paint_bubble(
                 sw: (cr * 0.6) as u8,
                 se: (cr * 0.6) as u8,
             },
-            egui::Color32::from_white_alpha((34.0 * alpha) as u8),
+            egui::Color32::from_white_alpha((34.0 * box_a) as u8),
         );
         // Bright rim on top, soft one below.
         painter.line_segment(
@@ -572,37 +582,39 @@ pub fn paint_bubble(
             ],
             egui::Stroke::new(
                 1.0_f32,
-                egui::Color32::from_white_alpha((110.0 * alpha) as u8),
+                egui::Color32::from_white_alpha((110.0 * box_a) as u8),
             ),
         );
     }
-    if let Some((col, w)) = st.border {
+    if let Some((col, w)) = st.border.filter(|_| box_a > 0.0) {
         painter.rect_stroke(
             rect,
             cr,
-            egui::Stroke::new(w, rgba(col, alpha)),
+            egui::Stroke::new(w, rgba(col, box_a)),
             egui::StrokeKind::Inside,
         );
     }
     if let (Some(acc), bar) = (st.accent, st.accent_bar) {
-        let t = 3.0;
-        let r = match bar {
-            AccentBar::Left => Some(egui::Rect::from_min_size(
-                rect.min + egui::vec2(0.0, cr * 0.5),
-                egui::vec2(t, rect.height() - cr),
-            )),
-            AccentBar::Top => Some(egui::Rect::from_min_size(
-                rect.min + egui::vec2(cr * 0.5, 0.0),
-                egui::vec2(rect.width() - cr, t),
-            )),
-            AccentBar::Bottom => Some(egui::Rect::from_min_size(
-                egui::pos2(rect.left() + cr * 0.5, rect.bottom() - t),
-                egui::vec2(rect.width() - cr, t),
-            )),
-            AccentBar::None => None,
-        };
-        if let Some(r) = r {
-            painter.rect_filled(r, 1.5, rgba(acc, alpha));
+        if box_a > 0.0 {
+            let t = 3.0;
+            let r = match bar {
+                AccentBar::Left => Some(egui::Rect::from_min_size(
+                    rect.min + egui::vec2(0.0, cr * 0.5),
+                    egui::vec2(t, rect.height() - cr),
+                )),
+                AccentBar::Top => Some(egui::Rect::from_min_size(
+                    rect.min + egui::vec2(cr * 0.5, 0.0),
+                    egui::vec2(rect.width() - cr, t),
+                )),
+                AccentBar::Bottom => Some(egui::Rect::from_min_size(
+                    egui::pos2(rect.left() + cr * 0.5, rect.bottom() - t),
+                    egui::vec2(rect.width() - cr, t),
+                )),
+                AccentBar::None => None,
+            };
+            if let Some(r) = r {
+                painter.rect_filled(r, 1.5, rgba(acc, box_a));
+            }
         }
     }
 
@@ -709,13 +721,21 @@ pub fn ui_bubble_settings(
     ch |= crate::ui_kit::slider(ui, "Max bubbles", &mut s.max_visible, 1..=20);
     ch |= crate::ui_kit::slider(ui, "Seconds on screen", &mut s.lifetime_secs, 2..=30);
     ch |= crate::ui_kit::slider(ui, "Text size", &mut s.font_size, 11..=40);
-    ch |= crate::ui_kit::slider(ui, "Glass opacity", &mut s.background_alpha, 20..=255);
+    ui.add_enabled_ui(!s.css.trim().is_empty(), |ui| {
+        ch |= crate::ui_kit::slider(
+            ui,
+            "Box opacity (custom CSS)",
+            &mut s.background_alpha,
+            0..=255,
+        );
+    });
     ui.add_space(6.0);
     ui.strong("Custom CSS");
-    ui.small("Same CSS as the Live Feed (.username, .message, --card-bg, --card-radius ...). Empty uses the glass look.");
+    ui.small("Same CSS as the Live Feed (.username, .message, --card-bg, --card-radius ...). Empty = transparent box.");
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Glass").clicked() {
+        if ui.button("Transparent").clicked() {
             s.css.clear();
+            s.background_alpha = 0;
             ch = true;
         }
         for p in FeedCssPreset::FEATURED
@@ -725,6 +745,9 @@ pub fn ui_bubble_settings(
         {
             if ui.button(p.label()).clicked() {
                 s.css = p.feed_source().to_string();
+                if s.background_alpha == 0 {
+                    s.background_alpha = 255;
+                }
                 ch = true;
             }
         }
