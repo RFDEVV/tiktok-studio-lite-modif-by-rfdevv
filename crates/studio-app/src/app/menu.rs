@@ -89,6 +89,9 @@ impl StudioLiteApp {
 
     pub(super) fn choose_source(&mut self, choice: AddSourceChoice) {
         match choice {
+            AddSourceChoice::Subathon => {
+                self.add_subathon_source();
+            }
             AddSourceChoice::Layer(LayerKind::Group) => {
                 let grp = ObsLayer {
                     id: next_unique_id("group"),

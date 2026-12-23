@@ -29,6 +29,7 @@ pub enum AudioMenuAction {
 pub enum AddSourceChoice {
     Layer(LayerKind),
     Audio(AudioChannelKind),
+    Subathon,
 }
 
 pub fn source_add_menu_label(choice: AddSourceChoice) -> &'static str {
@@ -39,6 +40,7 @@ pub fn source_add_menu_label(choice: AddSourceChoice) -> &'static str {
         AddSourceChoice::Audio(AudioChannelKind::Mic) => "Audio Input Capture (Microphone)",
         AddSourceChoice::Audio(AudioChannelKind::Speaker) => "Audio Output Capture (Desktop)",
         AddSourceChoice::Audio(AudioChannelKind::App) => "App Audio Capture",
+        AddSourceChoice::Subathon => "Subathon Timer",
     }
 }
 
@@ -61,6 +63,7 @@ fn source_add_menu_keywords(choice: AddSourceChoice) -> &'static [&'static str] 
             "casting",
             "mobile",
         ],
+        AddSourceChoice::Subathon => &["timer", "countdown", "subathon", "jam"],
         _ => &[],
     }
 }
@@ -73,6 +76,7 @@ pub fn source_add_menu_visible(
         AddSourceChoice::Layer(LayerKind::MobileCast | LayerKind::Camera) => true,
         AddSourceChoice::Layer(kind) => available(kind),
         AddSourceChoice::Audio(_) => true,
+        AddSourceChoice::Subathon => true,
     }
 }
 
@@ -119,7 +123,14 @@ pub fn sources_add_popup_menu(
                 Layer(Color),
             ],
         ),
-        ("LIVE WIDGETS", &[Layer(AlertBox), Layer(ViewerWishes)]),
+        (
+            "LIVE WIDGETS",
+            &[
+                Layer(AlertBox),
+                Layer(ViewerWishes),
+                AddSourceChoice::Subathon,
+            ],
+        ),
         (
             "AUDIO",
             &[
@@ -163,6 +174,7 @@ pub fn sources_add_popup_menu(
                         Audio(AudioChannelKind::Mic) => ObsIcon::Mic,
                         Audio(AudioChannelKind::Speaker) => ObsIcon::SpeakerOn,
                         Audio(AudioChannelKind::App) => ObsIcon::AppAudio,
+                        AddSourceChoice::Subathon => ObsIcon::Text,
                     };
                     let label = source_add_menu_label(choice);
                     if !source_add_menu_matches(choice, section, &filter) {

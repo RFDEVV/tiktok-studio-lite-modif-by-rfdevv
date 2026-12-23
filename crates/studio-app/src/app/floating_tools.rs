@@ -237,6 +237,11 @@ impl StudioLiteApp {
                 self.bubbles_window_open = false;
                 return;
             }
+            let mut st = (*vp.style()).clone();
+            st.visuals.panel_fill = egui::Color32::TRANSPARENT;
+            st.visuals.extreme_bg_color = egui::Color32::TRANSPARENT;
+            st.visuals.window_fill = egui::Color32::TRANSPARENT;
+            vp.set_style(st);
             let edit = self.bubbles_edit;
             let now = Instant::now();
             let alive = self.bubble_layer.tick(now, &self.profile.bubbles);
@@ -281,16 +286,11 @@ impl StudioLiteApp {
                 self.request_overlay_image(g);
             }
             egui::CentralPanel::default()
-                .frame(egui::Frame::NONE)
+                .frame(egui::Frame::NONE.fill(egui::Color32::TRANSPARENT))
                 .show(vp, |ui| {
                     let area = ui.max_rect();
                     self.bubble_box = area.size();
                     if edit {
-                        ui.painter().rect_filled(
-                            area,
-                            10.0,
-                            egui::Color32::from_rgba_unmultiplied(20, 30, 48, 70),
-                        );
                         ui.painter().rect_stroke(
                             area.shrink(1.0),
                             10.0,
