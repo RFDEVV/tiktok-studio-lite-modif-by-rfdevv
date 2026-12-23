@@ -977,9 +977,10 @@ mod tests {
     }
 
     #[test]
-    fn css_styles_compile_and_errors_fall_back_to_glass() {
-        let glass = BubbleStyle::from_css("").unwrap();
-        assert!(glass.glass);
+    fn css_styles_compile_and_errors_fall_back_to_default() {
+        let d = BubbleStyle::from_css("").unwrap();
+        assert!(!d.glass);
+        assert_eq!(d.bg, [0, 0, 0, 0]);
         let st = BubbleStyle::from_css(
             ":root { --card-bg: rgba(10, 20, 30, 0.5); --card-radius: 20px; --username-color: #ff0000; }",
         )
