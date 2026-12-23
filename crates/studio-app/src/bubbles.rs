@@ -521,8 +521,8 @@ pub fn paint_bubble(
     let fs = lay.fs;
     let pad = lay.pad;
     let cr = st.radius.min(rect.height() / 2.0);
-    // Empty CSS = always transparent box (text/avatar only). Custom CSS uses Box opacity slider.
-    let box_a = if s.css.trim().is_empty() {
+    // Box opacity 0 (or empty/default CSS) = fully transparent box (text/avatar only).
+    let box_a = if s.css.trim().is_empty() || s.background_alpha == 0 {
         0.0
     } else {
         alpha * (f32::from(s.background_alpha) / 255.0)
