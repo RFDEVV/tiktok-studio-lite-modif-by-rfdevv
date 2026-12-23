@@ -240,7 +240,13 @@ impl StudioLiteApp {
             let mut st = (*vp.style()).clone();
             st.visuals.panel_fill = egui::Color32::TRANSPARENT;
             st.visuals.extreme_bg_color = egui::Color32::TRANSPARENT;
+            st.visuals.faint_bg_color = egui::Color32::TRANSPARENT;
+            st.visuals.code_bg_color = egui::Color32::TRANSPARENT;
             st.visuals.window_fill = egui::Color32::TRANSPARENT;
+            st.visuals.window_stroke = egui::Stroke::NONE;
+            st.visuals.widgets.noninteractive.bg_fill = egui::Color32::TRANSPARENT;
+            st.visuals.widgets.noninteractive.weak_bg_fill = egui::Color32::TRANSPARENT;
+            st.visuals.widgets.inactive.bg_fill = egui::Color32::TRANSPARENT;
             vp.set_style(st);
             let edit = self.bubbles_edit;
             let now = Instant::now();

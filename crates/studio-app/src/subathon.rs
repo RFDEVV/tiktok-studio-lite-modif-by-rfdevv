@@ -218,114 +218,191 @@ pub fn ui_subathon(
     out.changed |= ui
         .checkbox(&mut s.enabled, "Enable subathon timer")
         .changed();
-    ui.horizontal(|ui| {
-        ui.label(
-            egui::RichText::new(format_hms(rt.remaining_secs()))
-                .size(30.0)
-                .strong(),
-        );
-        ui.add_space(10.0);
-        if rt.is_running() {
-            if ui.button("Pause").clicked() {
-                out.pause = true;
+    ui.group(|ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                egui::RichText::new(format_hms(rt.remaining_secs()))
+                    .size(30.0)
+                    .strong(),
+            );
+            ui.add_space(8.0);
+            if rt.is_running() {
+                if ui.button("Pause").clicked() {
+                    out.pause = true;
+                }
+            } else if ui.button("Start").clicked() {
+                out.start = true;
             }
-        } else if ui.button("Start").clicked() {
-            out.start = true;
-        }
-        if ui.button("Reset").clicked() {
-            out.reset = true;
-        }
-        if ui.button("+1 min").clicked() {
-            out.add_secs = Some(60);
-        }
-        if ui.button("-1 min").clicked() {
-            out.add_secs = Some(-60);
-        }
-    });
-    ui.small(format!(
-        "Added by viewers so far: {}",
-        format_hms(rt.added_secs)
-    ));
-    ui.separator();
-    out.changed |= crate::ui_kit::slider(ui, "Start (minutes)", &mut s.start_minutes, 1..=720);
-    out.changed |= crate::ui_kit::slider(
-        ui,
-        "Cap (minutes, 0=none)",
-        &mut s.max_total_minutes,
-        0..=1440,
-    );
-    out.changed |= ui
-        .checkbox(&mut s.auto_start, "Start the timer when the LIVE starts")
-        .changed();
-    out.changed |= ui
-        .checkbox(
-            &mut s.end_live_at_zero,
-            "End the LIVE when the timer reaches zero",
-        )
-        .changed();
-    out.changed |= crate::ui_kit::slider(ui, "New follower (s)", &mut s.follow_secs, 0..=3600);
-    out.changed |= crate::ui_kit::slider(ui, "Share (s)", &mut s.share_secs, 0..=3600);
-    ui.add_space(4.0);
-    ui.label("Gifts that add time");
-    let mut remove = None;
-    for (i, r) in s.rules.iter_mut().enumerate() {
-        ui.horizontal(|ui| {
-            out.changed |= ui.checkbox(&mut r.enabled, "").changed();
-            out.changed |= ui
-                .add(
-                    egui::TextEdit::singleline(&mut r.gift)
-                        .hint_text("Rose or *")
-                        .desired_width(130.0),
-                )
-                .changed();
-            ui.label("adds");
-            out.changed |= ui
-                .add(
-                    egui::DragValue::new(&mut r.secs_each)
-                        .range(1..=86_400)
-                        .suffix(" s"),
-                )
-                .changed();
-            ui.label("each");
-            if ui.button("Delete").clicked() {
-                remove = Some(i);
+            if ui.button("Reset").clicked() {
+                out.reset = true;
+            }
+            if ui.button("+1 min").clicked() {
+                out.add_secs = Some(60);
+            }
+            if ui.button("-1 min").clicked() {
+                out.add_secs = Some(-60);
             }
         });
-    }
-    if let Some(i) = remove {
-        s.rules.remove(i);
-        out.changed = true;
-    }
-    if ui.button("Add gift rule").clicked() && s.rules.len() < 40 {
-        s.rules.push(TimeRule {
-            id: format!("r{}", s.rules.len() + 1),
-            enabled: true,
-            gift: String::new(),
-            secs_each: 30,
-        });
-        out.changed = true;
-    }
-    out.changed |= ui
-        .add(
-            egui::DragValue::new(&mut s.secs_per_diamond)
-                .range(0.0..=60.0)
-                .speed(0.05)
-                .prefix("Other gifts: seconds per diamond ")
-                .max_decimals(2),
-        )
-        .changed();
-    ui.separator();
-    ui.strong("Studio source");
-    ui.small("The timer is a normal source inside the studio scene, so viewers see it directly and your own screen stays clear. Move, resize and restyle it like any Text source.");
-    ui.horizontal(|ui| {
-        ui.label("Text color");
-        out.changed |= ui.color_edit_button_srgb(&mut s.text_color).changed();
+        ui.small(format!(
+            "Added by viewers so far: {}",
+            format_hms(rt.added_secs)
+        ));
     });
-    out.changed |= crate::ui_kit::slider(ui, "Text size", &mut s.text_size, 16..=200);
-    if ui.button("Add timer source to current scene").clicked() {
-        out.add_source = true;
-    }
-    ui.add_space(4.0);
+
+    ui.add_space(6.0);
+    ui.group(|ui| {
+        ui.strong("Timer");
+        egui::Grid::new("subathon_timer_grid")
+            .num_columns(2)
+            .spacing([12.0, 8.0])
+            .show(ui, |ui| {
+                ui.label("Start (minutes)");
+                out.changed |= ui
+                    .add(
+                        egui::DragValue::new(&mut s.start_minutes)
+                            .range(1..=720)
+                            .suffix(" min"),
+                    )
+                    .changed();
+                ui.end_row();
+
+                ui.label("Cap (minutes, 0=none)");
+                out.changed |= ui
+                    .add(
+                        egui::DragValue::new(&mut s.max_total_minutes)
+                            .range(0..=1440)
+                            .suffix(" min"),
+                    )
+                    .changed();
+                ui.end_row();
+
+                ui.label("New follower (s)");
+                out.changed |= ui
+                    .add(
+                        egui::DragValue::new(&mut s.follow_secs)
+                            .range(0..=3600)
+                            .suffix(" s"),
+                    )
+                    .changed();
+                ui.end_row();
+
+                ui.label("Share (s)");
+                out.changed |= ui
+                    .add(
+                        egui::DragValue::new(&mut s.share_secs)
+                            .range(0..=3600)
+                            .suffix(" s"),
+                    )
+                    .changed();
+                ui.end_row();
+            });
+        ui.add_space(4.0);
+        out.changed |= ui
+            .checkbox(&mut s.auto_start, "Start the timer when the LIVE starts")
+            .changed();
+        out.changed |= ui
+            .checkbox(
+                &mut s.end_live_at_zero,
+                "End the LIVE when the timer reaches zero",
+            )
+            .changed();
+    });
+
+    ui.add_space(6.0);
+    ui.group(|ui| {
+        ui.strong("Gifts that add time");
+        ui.add_space(4.0);
+        let mut remove = None;
+        egui::Grid::new("subathon_rules_grid")
+            .num_columns(5)
+            .spacing([8.0, 6.0])
+            .show(ui, |ui| {
+                ui.label("On");
+                ui.label("Gift / *");
+                ui.label("Seconds");
+                ui.label("");
+                ui.label("");
+                ui.end_row();
+
+                for (i, r) in s.rules.iter_mut().enumerate() {
+                    out.changed |= ui.checkbox(&mut r.enabled, "").changed();
+                    out.changed |= ui
+                        .add(
+                            egui::TextEdit::singleline(&mut r.gift)
+                                .hint_text("Rose or *")
+                                .desired_width(140.0),
+                        )
+                        .changed();
+                    out.changed |= ui
+                        .add(
+                            egui::DragValue::new(&mut r.secs_each)
+                                .range(1..=86_400)
+                                .suffix(" s"),
+                        )
+                        .changed();
+                    ui.label("each");
+                    if ui.button("Delete").clicked() {
+                        remove = Some(i);
+                    }
+                    ui.end_row();
+                }
+            });
+        if let Some(i) = remove {
+            s.rules.remove(i);
+            out.changed = true;
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Add gift rule").clicked() && s.rules.len() < 40 {
+                s.rules.push(TimeRule {
+                    id: format!("r{}", s.rules.len() + 1),
+                    enabled: true,
+                    gift: String::new(),
+                    secs_each: 30,
+                });
+                out.changed = true;
+            }
+            ui.add_space(8.0);
+            ui.label("Other gifts:");
+            out.changed |= ui
+                .add(
+                    egui::DragValue::new(&mut s.secs_per_diamond)
+                        .range(0.0..=60.0)
+                        .speed(0.05)
+                        .suffix(" s/diamond")
+                        .max_decimals(2),
+                )
+                .changed();
+        });
+    });
+
+    ui.add_space(6.0);
+    ui.group(|ui| {
+        ui.strong("Studio source");
+        ui.small("Timer is a normal scene source. Move/resize/style like Text source.");
+        ui.add_space(4.0);
+        egui::Grid::new("subathon_source_grid")
+            .num_columns(2)
+            .spacing([12.0, 8.0])
+            .show(ui, |ui| {
+                ui.label("Text color");
+                out.changed |= ui.color_edit_button_srgb(&mut s.text_color).changed();
+                ui.end_row();
+                ui.label("Text size");
+                out.changed |= ui
+                    .add(
+                        egui::DragValue::new(&mut s.text_size)
+                            .range(16..=200)
+                            .suffix(" px"),
+                    )
+                    .changed();
+                ui.end_row();
+            });
+        if ui.button("Add timer source to current scene").clicked() {
+            out.add_source = true;
+        }
+    });
+
+    ui.add_space(6.0);
     ui.collapsing("Floating window (optional, appears on your screen)", |ui| {
         out.changed |= ui
             .checkbox(&mut s.transparent, "Transparent background")
