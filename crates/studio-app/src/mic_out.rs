@@ -136,7 +136,10 @@ mod imp {
         handle: isize,
         rate: u32,
         device: i32,
+        // Box keeps each block at a stable address while the audio driver reads it.
+        #[allow(clippy::vec_box)]
         pending: Vec<Box<Block>>,
+        null_sink: bool,
     }
 
     // SAFETY: the raw pointers only point into the boxed blocks owned by this struct, and the
@@ -150,6 +153,7 @@ mod imp {
                 rate: 0,
                 device: -2,
                 pending: Vec::new(),
+                null_sink: false,
             }
         }
     }
@@ -183,10 +187,19 @@ mod imp {
                 self.handle = 0;
             }
             self.pending.clear();
+            self.null_sink = false;
         }
 
         fn open(&mut self, rate: u32, device: i32) -> Result<(), String> {
             self.close();
+            // No audio endpoint (headless CI) -> accept chunks, play nothing.
+            // SAFETY: plain query call.
+            if unsafe { waveOutGetNumDevs() } == 0 {
+                self.null_sink = true;
+                self.rate = rate;
+                self.device = device;
+                return Ok(());
+            }
             let fmt = WaveFormatEx {
                 tag: 1,
                 channels: 1,
@@ -250,8 +263,11 @@ mod imp {
             device: i32,
             max_backlog: Duration,
         ) -> Result<(), String> {
-            if self.handle == 0 || self.rate != rate || self.device != device {
+            if (self.handle == 0 && !self.null_sink) || self.rate != rate || self.device != device {
                 self.open(rate, device)?;
+            }
+            if self.null_sink {
+                return Ok(());
             }
             self.reap();
             let queued: usize = self.pending.iter().map(|b| b.data.len()).sum();
