@@ -93,18 +93,18 @@ pub struct BubbleStyle {
 impl Default for BubbleStyle {
     fn default() -> Self {
         Self {
-            bg: [18, 24, 38, 112],
+            bg: [0, 0, 0, 0],
             gradient: None,
             text: [255, 255, 255, 255],
             username: None,
             radius: 16.0,
-            border: Some(([255, 255, 255, 70], 1.0)),
-            shadow: true,
+            border: None,
+            shadow: false,
             accent: None,
             accent_bar: AccentBar::None,
             avatar_round: true,
             avatar: true,
-            glass: true,
+            glass: false,
         }
     }
 }
