@@ -3,6 +3,10 @@
 All notable changes to **TikTok LIVE Studio Lite** are documented in this file.
 
 ## RFDEVV Edition (unreleased)
+- Liquid glass look for the app and the phone remote (translucent panels, glows, glossy buttons).
+- Comment bubbles are real glass over a transparent window: double-click pins, drag moves, a single click pops the bubble into particles, Live Feed style Custom CSS.
+- Subathon timer is now a normal Text source inside the studio scene (the floating window is optional).
+- Phone microphone: hold-to-talk / always on / off, played on a chosen output device (virtual cable).
 - Subathon timer (gifts add time, ends the LIVE at zero, floating countdown window), gift actions (key press, sound, open file, full-screen gifter), comment bubble overlay with real avatars and gift icons (transparent), phone remote redesign (bottom nav, central LIVE button, activity top lists, scenes and transitions, subathon control), auto-crop to the game area for window captures, Tools menu entries for all studio tools, Edge TTS fallback and clock-skew fix, brighter soundboard keys.
 - Fixed: preview zoomed and cropped after changing the output resolution (the engine is now re-synced from scratch on every resolution change).
 - Fixed: gift combos now count every step for sounds, actions and the subathon timer.

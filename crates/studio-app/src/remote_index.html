@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#14161b">
+<meta name="theme-color" content="#0b1028">
 <title>RFDEVV Remote</title>
 <style>
 :root{--bg:#14161b;--panel:#1c1f27;--panel2:#232732;--line:#2d323f;--txt:#e6e9f0;--mut:#8a93a6;--acc:#3a66d6;--acc2:#4c7bf0;--ok:#2fbf71;--live:#e5323f;--gold:#f5b942}
@@ -91,6 +91,49 @@ nav .go.sel2{transform:scale(1.06)}
 .sheet{animation:fade .2s both}@keyframes fade{from{opacity:0}to{opacity:1}}
 main{scroll-behavior:smooth}html{scroll-behavior:smooth;overscroll-behavior-y:contain}
 header{backdrop-filter:blur(8px)}
+
+/* ===== liquid glass (iOS style) ===== */
+:root{--bg:#070a16;--panel:rgba(255,255,255,.075);--panel2:rgba(255,255,255,.11);--line:rgba(255,255,255,.16);--txt:#f4f6fb;--mut:#9aa4bd;--acc:#0a84ff;--acc2:#64b0ff;--ok:#32d583;--live:#ff3b4d;--gold:#ffc757;--hi:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.04);--sh:0 10px 34px rgba(0,0,0,.38)}
+html{background:#070a16}
+body{background:transparent;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:linear-gradient(160deg,#141a3a 0%,#0b1028 45%,#070a16 100%)}
+body::after{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(38% 30% at 18% 12%,rgba(10,132,255,.45),transparent 70%),radial-gradient(40% 34% at 88% 78%,rgba(191,90,242,.38),transparent 70%),radial-gradient(30% 24% at 70% 30%,rgba(48,209,200,.22),transparent 70%);animation:drift 22s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate3d(-4%,3%,0) scale(1.08)}}
+body{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+header,.card,.stat,nav,.sheet>div{-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+header{margin:10px 12px 0;border:1px solid var(--line);border-radius:22px;background:rgba(255,255,255,.08);box-shadow:var(--hi),var(--sh);top:10px}
+.card,.stat{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.05));border:1px solid var(--line);border-radius:22px;box-shadow:var(--hi),var(--sh)}
+.stat{padding:14px}
+.stat svg{color:var(--acc2);background:rgba(10,132,255,.18);border-radius:12px;padding:7px;width:34px;height:34px}
+.card h3{letter-spacing:1px}
+.it{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:18px;box-shadow:var(--hi)}
+button{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.07));border:1px solid var(--line);border-radius:16px;box-shadow:var(--hi);min-height:46px}
+button.p{background:linear-gradient(180deg,#4aa3ff,#0a84ff);border-color:rgba(255,255,255,.35);box-shadow:var(--hi),0 6px 18px rgba(10,132,255,.4)}
+button.d{background:linear-gradient(180deg,#ff6b78,#ff3b4d);border-color:rgba(255,255,255,.35);box-shadow:var(--hi),0 6px 18px rgba(255,59,77,.4)}
+button.on{background:linear-gradient(180deg,rgba(100,176,255,.38),rgba(10,132,255,.22));border-color:rgba(100,176,255,.7);color:#fff}
+input{background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:16px;box-shadow:inset 0 2px 6px rgba(0,0,0,.35)}
+.reply{background:transparent;top:76px}
+.badge{background:rgba(255,255,255,.12)}
+.sb button{border-width:1.5px;border-radius:22px;min-height:70px;background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06))}
+nav{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:34px;background:rgba(20,26,56,.5);box-shadow:var(--hi),0 14px 40px rgba(0,0,0,.5);padding:6px}
+nav button{background:none;border:0;box-shadow:none;border-radius:22px}
+nav button.on{color:#fff;background:rgba(255,255,255,.14)}
+nav button.on::after{display:none}
+nav .go{top:-20px;border:1px solid rgba(255,255,255,.55);background:radial-gradient(120% 120% at 30% 20%,#ff8a95,#ff3b4d 55%,#d4202f);box-shadow:inset 0 2px 3px rgba(255,255,255,.6),0 10px 26px rgba(255,59,77,.55)}
+nav .go.sel2{background:radial-gradient(120% 120% at 30% 20%,#ff8a95,#ff3b4d 55%,#d4202f)}
+.sheet{background:rgba(3,6,16,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sheet>div{background:rgba(30,36,70,.7);border:1px solid var(--line);border-radius:28px 28px 0 0}
+.tag{border-radius:8px}
+/* mic */
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;border-radius:20px;background:rgba(0,0,0,.25);border:1px solid var(--line)}
+.seg button{min-height:40px;border-radius:15px;font-size:13px;border:0;background:none;box-shadow:none;color:var(--mut)}
+.seg button.on{background:linear-gradient(180deg,#4aa3ff,#0a84ff);color:#fff;box-shadow:var(--hi),0 4px 12px rgba(10,132,255,.45)}
+.talk{width:100%;height:92px;margin-top:10px;border-radius:26px;font-weight:700;font-size:16px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.talk.hot{background:linear-gradient(180deg,#ff6b78,#ff3b4d);box-shadow:var(--hi),0 0 0 6px rgba(255,59,77,.25),0 10px 30px rgba(255,59,77,.5);transform:scale(.98)}
+.meter{height:8px;border-radius:8px;background:rgba(0,0,0,.3);margin-top:12px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;border-radius:8px;background:linear-gradient(90deg,#32d583,#ffc757 70%,#ff3b4d);transition:width .08s linear}
+.micmsg{margin-top:8px;font-size:12px;line-height:1.5}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){header,.card,.stat,nav,.sheet>div{background:rgba(24,30,58,.92)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -143,6 +186,13 @@ header{backdrop-filter:blur(8px)}
       <button id="ttsToggle"><svg class="i"><use href="#i-voice"/></svg><span id="ttsLabel">TTS</span></button>
       <button data-cmd="tts_stop"><svg class="i"><use href="#i-stop"/></svg>Stop suara</button>
     </div>
+  </div>
+  <div class="card" id="micCard">
+    <h3>HP jadi mikrofon</h3>
+    <div class="seg" id="micSeg"><button data-mic="hold">Tahan bicara</button><button data-mic="on">Selalu nyala</button><button data-mic="off" class="on">Mati</button></div>
+    <button class="talk hide" id="talk"><svg class="i" style="width:26px;height:26px"><use href="#i-voice"/></svg>Tahan untuk bicara</button>
+    <div class="meter"><i id="lvl"></i></div>
+    <div class="mut micmsg" id="micMsg"></div>
   </div>
   <div class="card" id="subCard">
     <h3>Subathon / Timer LIVE</h3>
@@ -277,6 +327,7 @@ function render(s){
   $('#s-viewers').textContent=num(s.viewers);$('#s-likes').textContent=num(s.likes);$('#s-diamonds').textContent=num(s.diamonds);$('#s-followers').textContent=num(s.followers);
   $('#ttsLabel').textContent='TTS '+(s.tts?'aktif':'mati');$('#ttsToggle').classList.toggle('on',!!s.tts);
   $('#liveBtns').classList.toggle('hide',!s.live_control);$('#noCtl').classList.toggle('hide',!!s.live_control);$('#noCtl2').classList.toggle('hide',!!s.live_control);
+  if(!s.mic&&MIC.mode!=='off')setMic('off');
   const sb=s.subathon||{};
   $('#subT').textContent=hms(sb.left);$('#subT').classList.toggle('low',!!sb.running&&sb.left<=60);
   $('#subInfo').textContent=sb.enabled?('Ditambah penonton: '+hms(sb.added)):'Timer aktif saat diaktifkan di aplikasi (Tools, Subathon timer).';
@@ -297,6 +348,71 @@ async function poll(){
   try{const s=await api('/api/state');render(s)}catch(e){}
   busy=false;
 }
+
+/* phone microphone: 16 kHz mono PCM chunks posted to the PC */
+const MIC={mode:'off',ctx:null,stream:null,proc:null,talk:false,q:[],busy:false,peak:0,timer:0};
+const micMsg=t=>{$('#micMsg').innerHTML=t||''};
+function micClose(){
+  if(MIC.timer){clearInterval(MIC.timer);MIC.timer=0}
+  try{MIC.proc&&(MIC.proc.onaudioprocess=null,MIC.proc.disconnect())}catch(e){}
+  try{MIC.stream&&MIC.stream.getTracks().forEach(t=>t.stop())}catch(e){}
+  try{MIC.ctx&&MIC.ctx.close()}catch(e){}
+  MIC.ctx=MIC.stream=MIC.proc=null;MIC.q=[];MIC.peak=0;$('#lvl').style.width='0';
+}
+async function micOpen(){
+  if(MIC.ctx)return true;
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){
+    micMsg('Browser memblokir mikrofon di alamat http. Android Chrome: buka <b>chrome://flags/#unsafely-treat-insecure-origin-as-secure</b>, isi <b>'+esc(location.origin)+'</b>, pilih Enabled, lalu Relaunch. iPhone butuh HTTPS dan belum didukung.');
+    return false;
+  }
+  try{
+    MIC.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    const AC=window.AudioContext||window.webkitAudioContext;MIC.ctx=new AC();
+    if(MIC.ctx.state==='suspended')await MIC.ctx.resume();
+    const src=MIC.ctx.createMediaStreamSource(MIC.stream);
+    MIC.proc=MIC.ctx.createScriptProcessor(4096,1,1);
+    const mute=MIC.ctx.createGain();mute.gain.value=0;
+    src.connect(MIC.proc);MIC.proc.connect(mute);mute.connect(MIC.ctx.destination);
+    MIC.proc.onaudioprocess=micAudio;
+    MIC.timer=setInterval(()=>{$('#lvl').style.width=Math.min(100,MIC.peak*140)+'%';MIC.peak*=.7},90);
+    micMsg('');return true;
+  }catch(e){micClose();micMsg('Izin mikrofon ditolak atau tidak tersedia.');return false}
+}
+function micAudio(e){
+  const f=e.inputBuffer.getChannelData(0);let pk=0;
+  for(let i=0;i<f.length;i+=8){const a=Math.abs(f[i]);if(a>pk)pk=a}
+  MIC.peak=Math.max(pk,MIC.peak);
+  if(!(MIC.mode==='on'||(MIC.mode==='hold'&&MIC.talk)))return;
+  const r=MIC.ctx.sampleRate/16000,n=Math.floor(f.length/r),out=new Int16Array(n);
+  for(let i=0;i<n;i++){const a=Math.floor(i*r),b=Math.max(a+1,Math.floor((i+1)*r));let s=0,c=0;for(let k=a;k<b&&k<f.length;k++){s+=f[k];c++}
+    out[i]=Math.max(-1,Math.min(1,c?s/c:0))*32767}
+  for(let o=0;o<n;o+=1400)MIC.q.push(out.slice(o,o+1400).buffer);
+  while(MIC.q.length>8)MIC.q.shift();
+  micPump();
+}
+async function micPump(){
+  if(MIC.busy)return;MIC.busy=true;
+  while(MIC.q.length&&token){
+    const b=MIC.q.shift();
+    try{const r=await fetch('/api/mic?rate=16000',{method:'POST',headers:{'Authorization':'Bearer '+token},body:b});
+      if(r.status===403){MIC.q=[];setMic('off');micMsg('Mikrofon HP dimatikan di aplikasi komputer (Tools, Phone remote).')}}
+    catch(e){MIC.q=[]}
+  }
+  MIC.busy=false;
+}
+async function setMic(m){
+  if(m!=='off'&&!last.mic){micMsg('Aktifkan dulu di aplikasi: Tools, Phone remote, centang mikrofon.');m='off'}
+  if(m!=='off'&&!(await micOpen()))m='off';
+  MIC.mode=m;MIC.talk=false;
+  if(m==='off')micClose();
+  $$('#micSeg [data-mic]').forEach(b=>b.classList.toggle('on',b.dataset.mic===m));
+  $('#talk').classList.toggle('hide',m!=='hold');$('#talk').classList.remove('hot');
+}
+$$('#micSeg [data-mic]').forEach(b=>b.onclick=()=>setMic(b.dataset.mic));
+{const t=$('#talk');const on=e=>{e.preventDefault();MIC.talk=true;t.classList.add('hot');if(navigator.vibrate)navigator.vibrate(15)};
+ const off=()=>{MIC.talk=false;t.classList.remove('hot')};
+ t.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(k=>t.addEventListener(k,off));
+ t.addEventListener('contextmenu',e=>e.preventDefault())}
 renderChips();setTab('live');
 setInterval(()=>{if(!document.hidden)poll()},1000);show();poll();
 })();

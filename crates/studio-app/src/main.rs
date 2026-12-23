@@ -3,6 +3,7 @@
 mod app;
 mod bubbles;
 mod gift_actions;
+mod mic_out;
 mod obs_icons;
 mod obs_model;
 mod obs_widgets;

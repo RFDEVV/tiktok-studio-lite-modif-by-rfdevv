@@ -24,16 +24,16 @@ pub(in crate::app) fn native_capture_candidates(layers: &[Value]) -> Vec<Value> 
 // Broadcast Studio Color System
 pub(in crate::app) const BG_STAGE: Color32 = Color32::from_rgb(11, 13, 17); // #0B0D11
 pub(in crate::app) const BG_CANVAS: Color32 = Color32::from_rgb(7, 8, 11); // #07080B
-pub(in crate::app) const BG_CHROME: Color32 = Color32::from_rgb(15, 18, 24); // #0F1218
-pub(in crate::app) const BG_DOCK: Color32 = Color32::from_rgb(19, 23, 31); // #13171F
-pub(in crate::app) const BG_SURFACE: Color32 = Color32::from_rgb(25, 30, 40); // #191E28
-pub(in crate::app) const BG_INPUT: Color32 = Color32::from_rgb(15, 19, 26); // #0F131A
-pub(in crate::app) const BG_ROW_HOVER: Color32 = Color32::from_rgb(28, 35, 48); // #1C2330
-pub(in crate::app) const BG_ROW_SELECTED: Color32 = Color32::from_rgb(33, 41, 56); // #212938
+pub(in crate::app) const BG_CHROME: Color32 = Color32::from_rgba_premultiplied(19, 22, 39, 184); // liquid glass
+pub(in crate::app) const BG_DOCK: Color32 = Color32::from_rgba_premultiplied(20, 23, 41, 168); // liquid glass
+pub(in crate::app) const BG_SURFACE: Color32 = Color32::from_rgba_premultiplied(24, 24, 24, 24); // liquid glass
+pub(in crate::app) const BG_INPUT: Color32 = Color32::from_rgba_premultiplied(3, 4, 9, 120); // liquid glass
+pub(in crate::app) const BG_ROW_HOVER: Color32 = Color32::from_rgba_premultiplied(20, 20, 20, 20); // liquid glass
+pub(in crate::app) const BG_ROW_SELECTED: Color32 = Color32::from_rgba_premultiplied(3, 37, 72, 72); // liquid glass
 
-pub(in crate::app) const BORDER_DOCK: Color32 = Color32::from_rgb(35, 41, 54); // #232936
-pub(in crate::app) const BORDER_SUBTLE: Color32 = Color32::from_rgb(29, 35, 46); // #1D232E
-pub(in crate::app) const BORDER_CONTROL: Color32 = Color32::from_rgb(44, 53, 70); // #2C3546
+pub(in crate::app) const BORDER_DOCK: Color32 = Color32::from_rgba_premultiplied(26, 26, 26, 26); // liquid glass
+pub(in crate::app) const BORDER_SUBTLE: Color32 = Color32::from_rgba_premultiplied(18, 18, 18, 18); // liquid glass
+pub(in crate::app) const BORDER_CONTROL: Color32 = Color32::from_rgba_premultiplied(40, 40, 40, 40); // liquid glass
 
 pub(in crate::app) const TEXT_PRIMARY: Color32 = Color32::from_rgb(241, 245, 249); // #F1F5F9
 pub(in crate::app) const TEXT_SECONDARY: Color32 = Color32::from_rgb(148, 163, 184); // #94A3B8
@@ -891,6 +891,8 @@ pub struct StudioLiteApp {
     pub(in crate::app) bubbles_edit: bool,
     pub(in crate::app) bubble_layer: crate::bubbles::BubbleLayer,
     pub(in crate::app) bubble_box: egui::Vec2,
+    pub(in crate::app) bubble_rects: Vec<egui::Rect>,
+    pub(in crate::app) bubble_dragging: bool,
     pub(in crate::app) soundboard: crate::soundboard::SoundboardRuntime,
     pub(in crate::app) remote: Option<crate::remote::RemoteServer>,
     pub(in crate::app) remote_error: Option<String>,
@@ -1308,6 +1310,8 @@ impl StudioLiteApp {
             bubbles_edit: true,
             bubble_layer: crate::bubbles::BubbleLayer::default(),
             bubble_box: egui::vec2(480.0, 360.0),
+            bubble_rects: Vec::new(),
+            bubble_dragging: false,
             soundboard: crate::soundboard::SoundboardRuntime::new(&userdata_dir(&project_root)),
             remote: None,
             remote_error: None,

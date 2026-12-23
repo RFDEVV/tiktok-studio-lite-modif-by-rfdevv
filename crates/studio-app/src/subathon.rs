@@ -315,27 +315,34 @@ pub fn ui_subathon(
         )
         .changed();
     ui.separator();
-    ui.label("Countdown window (always on top, capture it with the display)");
-    out.changed |= ui
-        .checkbox(&mut s.transparent, "Transparent background")
-        .changed();
-    out.changed |= ui
-        .checkbox(&mut s.show_label, "Show +time flashes")
-        .changed();
+    ui.strong("Studio source");
+    ui.small("The timer is a normal source inside the studio scene, so viewers see it directly and your own screen stays clear. Move, resize and restyle it like any Text source.");
     ui.horizontal(|ui| {
         ui.label("Text color");
         out.changed |= ui.color_edit_button_srgb(&mut s.text_color).changed();
     });
     out.changed |= crate::ui_kit::slider(ui, "Text size", &mut s.text_size, 16..=200);
-    let label = if s.window_open {
-        "Close countdown window"
-    } else {
-        "Open countdown window"
-    };
-    if ui.button(label).clicked() {
-        s.window_open = !s.window_open;
-        out.changed = true;
+    if ui.button("Add timer source to current scene").clicked() {
+        out.add_source = true;
     }
+    ui.add_space(4.0);
+    ui.collapsing("Floating window (optional, appears on your screen)", |ui| {
+        out.changed |= ui
+            .checkbox(&mut s.transparent, "Transparent background")
+            .changed();
+        out.changed |= ui
+            .checkbox(&mut s.show_label, "Show +time flashes")
+            .changed();
+        let label = if s.window_open {
+            "Close countdown window"
+        } else {
+            "Open countdown window"
+        };
+        if ui.button(label).clicked() {
+            s.window_open = !s.window_open;
+            out.changed = true;
+        }
+    });
     out
 }
 
@@ -345,6 +352,7 @@ pub struct SubathonUiOut {
     pub start: bool,
     pub pause: bool,
     pub reset: bool,
+    pub add_source: bool,
     pub add_secs: Option<i64>,
 }
 

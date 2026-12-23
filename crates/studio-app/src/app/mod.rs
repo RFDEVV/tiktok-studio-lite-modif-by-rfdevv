@@ -145,6 +145,56 @@ pub(crate) use state::{
     APP_WINDOW_TITLE, StudioLiteApp, resolve_project_root, run_headless_self_check,
 };
 
+/// Deep indigo gradient with a few soft colour glows; panels are translucent so the glows
+/// shine through them like frosted glass. A handful of shapes, cheap enough every frame.
+fn paint_glass_backdrop(ctx: &egui::Context) {
+    use egui::{Color32, Mesh, Pos2, Shape, pos2};
+    let r = ctx.screen_rect();
+    let painter = ctx.layer_painter(egui::LayerId::background());
+    let (top, bot) = (Color32::from_rgb(19, 22, 44), Color32::from_rgb(8, 12, 26));
+    let mut mesh = Mesh::default();
+    for (p, c) in [
+        (r.left_top(), top),
+        (r.right_top(), top),
+        (r.right_bottom(), bot),
+        (r.left_bottom(), bot),
+    ] {
+        mesh.colored_vertex(p, c);
+    }
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    painter.add(Shape::mesh(mesh));
+    let glow = |center: Pos2, radius: f32, rgb: [u8; 3], alpha: u8| {
+        for k in 0..7u8 {
+            let t = f32::from(k) / 7.0;
+            painter.circle_filled(
+                center,
+                radius * (1.0 - t * 0.85),
+                Color32::from_rgba_unmultiplied(rgb[0], rgb[1], rgb[2], alpha / 5),
+            );
+        }
+    };
+    let (w, h) = (r.width(), r.height());
+    glow(
+        pos2(r.left() + w * 0.12, r.top() + h * 0.1),
+        w.max(h) * 0.42,
+        [10, 132, 255],
+        40,
+    );
+    glow(
+        pos2(r.left() + w * 0.92, r.top() + h * 0.95),
+        w.max(h) * 0.5,
+        [175, 82, 222],
+        34,
+    );
+    glow(
+        pos2(r.left() + w * 0.6, r.top() + h * 0.35),
+        w.max(h) * 0.3,
+        [48, 209, 200],
+        18,
+    );
+}
+
 impl eframe::App for StudioLiteApp {
     /// Fully clear so detached overlay windows are transparent. The main window repaints
     /// its own opaque background every frame (see `update`).
@@ -154,11 +204,7 @@ impl eframe::App for StudioLiteApp {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         use studio_core::diagnostic_log::{Phase, ui_phase};
-        ctx.layer_painter(egui::LayerId::background()).rect_filled(
-            ctx.screen_rect(),
-            0.0,
-            egui::Color32::from_rgb(14, 17, 25),
-        );
+        paint_glass_backdrop(ctx);
         ui_phase(Phase::Input);
         if !self.win32_icons_applied
             && let Some(icons) = &self.win32_window_icons

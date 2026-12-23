@@ -818,7 +818,11 @@ impl StudioLiteApp {
                                 });
                                 ui.small("Drag the window to place it, resize it to set the bubble area. Turn off Edit area to make it click-through. Capture it in OBS-style with Window Capture.");
                                 ui.separator();
-                                if crate::bubbles::ui_bubble_settings(ui, &mut self.profile.bubbles) {
+                                if crate::bubbles::ui_bubble_settings(
+                                    ui,
+                                    &mut self.profile.bubbles,
+                                    self.bubble_layer.style_error(),
+                                ) {
                                     self.save_profile();
                                 }
                             }
@@ -837,6 +841,9 @@ impl StudioLiteApp {
                                 }
                                 if out.reset {
                                     self.subathon.reset(&self.profile.subathon);
+                                }
+                                if out.add_source {
+                                    self.add_subathon_source();
                                 }
                                 if let Some(secs) = out.add_secs {
                                     self.subathon

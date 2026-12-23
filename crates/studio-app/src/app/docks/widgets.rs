@@ -1,14 +1,16 @@
 use super::*;
 
+const GLASS_WINDOW_FILL: Color32 = Color32::from_rgba_premultiplied(22, 26, 44, 238);
+
 pub(crate) fn configure_studio_theme(ctx: &egui::Context) {
     let mut visuals = egui::Visuals::dark();
     visuals.panel_fill = BG_CHROME;
-    visuals.window_fill = BG_DOCK;
-    visuals.window_stroke = Stroke::new(1.0_f32, Color32::from_rgb(50, 60, 78));
-    visuals.window_corner_radius = CornerRadius::same(8);
+    visuals.window_fill = GLASS_WINDOW_FILL;
+    visuals.window_stroke = Stroke::new(1.0_f32, Color32::from_white_alpha(52));
+    visuals.window_corner_radius = CornerRadius::same(16);
     visuals.window_shadow = egui::epaint::Shadow {
-        offset: [0, 10],
-        blur: 28,
+        offset: [0, 14],
+        blur: 40,
         spread: 0,
         color: Color32::from_black_alpha(150),
     };
@@ -18,6 +20,7 @@ pub(crate) fn configure_studio_theme(ctx: &egui::Context) {
         spread: 0,
         color: Color32::from_black_alpha(140),
     };
+    visuals.menu_corner_radius = CornerRadius::same(12);
     visuals.faint_bg_color = BG_SURFACE;
     visuals.extreme_bg_color = BG_INPUT;
     visuals.override_text_color = Some(TEXT_PRIMARY);
@@ -25,31 +28,31 @@ pub(crate) fn configure_studio_theme(ctx: &egui::Context) {
     visuals.widgets.noninteractive.bg_fill = BG_DOCK;
     visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER_SUBTLE);
     visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, TEXT_SECONDARY);
-    visuals.widgets.noninteractive.corner_radius = CornerRadius::same(5);
+    visuals.widgets.noninteractive.corner_radius = CornerRadius::same(9);
 
     visuals.widgets.inactive.bg_fill = BG_SURFACE;
     visuals.widgets.inactive.weak_bg_fill = BG_SURFACE;
     visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER_CONTROL);
     visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, TEXT_PRIMARY);
-    visuals.widgets.inactive.corner_radius = CornerRadius::same(5);
+    visuals.widgets.inactive.corner_radius = CornerRadius::same(9);
 
-    visuals.widgets.hovered.bg_fill = Color32::from_rgb(35, 43, 60);
-    visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(35, 43, 60);
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgb(76, 94, 128));
+    visuals.widgets.hovered.bg_fill = Color32::from_white_alpha(34);
+    visuals.widgets.hovered.weak_bg_fill = Color32::from_white_alpha(34);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, Color32::from_white_alpha(80));
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, Color32::WHITE);
-    visuals.widgets.hovered.corner_radius = CornerRadius::same(5);
+    visuals.widgets.hovered.corner_radius = CornerRadius::same(9);
 
-    visuals.widgets.active.bg_fill = Color32::from_rgb(44, 55, 76);
-    visuals.widgets.active.weak_bg_fill = Color32::from_rgb(44, 55, 76);
+    visuals.widgets.active.bg_fill = Color32::from_white_alpha(52);
+    visuals.widgets.active.weak_bg_fill = Color32::from_white_alpha(52);
     visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, OBS_BLUE_ACCENT);
     visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, Color32::WHITE);
-    visuals.widgets.active.corner_radius = CornerRadius::same(5);
+    visuals.widgets.active.corner_radius = CornerRadius::same(9);
 
-    visuals.widgets.open.bg_fill = Color32::from_rgb(32, 40, 56);
-    visuals.widgets.open.weak_bg_fill = Color32::from_rgb(32, 40, 56);
+    visuals.widgets.open.bg_fill = Color32::from_white_alpha(40);
+    visuals.widgets.open.weak_bg_fill = Color32::from_white_alpha(40);
     visuals.widgets.open.bg_stroke = Stroke::new(1.0_f32, OBS_BLUE_ACCENT);
     visuals.widgets.open.fg_stroke = Stroke::new(1.0_f32, Color32::WHITE);
-    visuals.widgets.open.corner_radius = CornerRadius::same(5);
+    visuals.widgets.open.corner_radius = CornerRadius::same(9);
 
     visuals.selection.bg_fill = OBS_BLUE_SELECTED;
     visuals.selection.stroke = Stroke::new(1.0_f32, Color32::WHITE);
@@ -267,7 +270,7 @@ pub(in crate::app) fn modal_primary_button(
                         BORDER_SUBTLE
                     },
                 ))
-                .corner_radius(CornerRadius::same(5)),
+                .corner_radius(CornerRadius::same(9)),
         )
     })
     .inner
@@ -279,7 +282,7 @@ pub(in crate::app) fn modal_secondary_button(ui: &mut egui::Ui, label: &str) -> 
         egui::Button::new(RichText::new(label).color(TEXT_PRIMARY).size(12.0))
             .fill(BG_SURFACE)
             .stroke(Stroke::new(1.0_f32, BORDER_CONTROL))
-            .corner_radius(CornerRadius::same(5)),
+            .corner_radius(CornerRadius::same(9)),
     )
 }
 
@@ -395,7 +398,7 @@ pub(in crate::app) fn paint_keyboard_focus_ring(ctx: &egui::Context) {
     ));
     painter.rect_stroke(
         resp.rect.expand(1.5),
-        CornerRadius::same(5),
+        CornerRadius::same(9),
         Stroke::new(1.5_f32, TEXT_PRIMARY),
         StrokeKind::Outside,
     );
@@ -567,8 +570,8 @@ mod tests {
 
         assert_eq!(active_theme, egui::Theme::Dark);
         assert!(active_style.visuals.dark_mode);
-        assert_eq!(active_style.visuals.window_fill, BG_DOCK);
+        assert_eq!(active_style.visuals.window_fill, GLASS_WINDOW_FILL);
         assert!(light_slot_style.visuals.dark_mode);
-        assert_eq!(light_slot_style.visuals.window_fill, BG_DOCK);
+        assert_eq!(light_slot_style.visuals.window_fill, GLASS_WINDOW_FILL);
     }
 }

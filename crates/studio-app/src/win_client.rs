@@ -14,6 +14,11 @@ pub fn hwnd_from_json(v: &serde_json::Value) -> Option<u64> {
 }
 
 /// Turns frame / client rectangles (all in screen pixels) into crop insets.
+/// Screen position of the mouse cursor in physical pixels (Windows only).
+pub fn cursor_pos() -> Option<(i32, i32)> {
+    imp::cursor_pos()
+}
+
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn insets_from_rects(
     frame: [i32; 4],
@@ -59,11 +64,18 @@ mod imp {
         fn ClientToScreen(h: isize, p: *mut Point) -> i32;
         fn IsWindow(h: isize) -> i32;
         fn IsIconic(h: isize) -> i32;
+        fn GetCursorPos(p: *mut Point) -> i32;
     }
     #[link(name = "dwmapi")]
     unsafe extern "system" {
         fn DwmGetWindowAttribute(h: isize, attr: u32, out: *mut std::ffi::c_void, size: u32)
         -> i32;
+    }
+
+    pub fn cursor_pos() -> Option<(i32, i32)> {
+        let mut p = Point::default();
+        // SAFETY: out-pointer to a local struct; failure is reported by a zero return.
+        (unsafe { GetCursorPos(&raw mut p) } != 0).then_some((p.x, p.y))
     }
 
     pub fn client_insets(hwnd: u64) -> Option<[f32; 4]> {
@@ -105,6 +117,10 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
+    pub fn cursor_pos() -> Option<(i32, i32)> {
+        None
+    }
+
     pub fn client_insets(_hwnd: u64) -> Option<[f32; 4]> {
         None
     }

@@ -1094,9 +1094,98 @@ impl StudioLiteApp {
         if self.subathon.tick(now) && self.profile.subathon.end_live_at_zero && self.is_live {
             self.stop_live_broadcast();
         }
+        self.subathon_source_tick();
         if self.subathon.is_running() {
             self.egui_ctx
                 .request_repaint_after(Duration::from_millis(250));
+        }
+    }
+
+    /// Adds the countdown to the current scene as a regular Text source.
+    pub(super) fn add_subathon_source(&mut self) {
+        let cfg = self.profile.subathon.clone();
+        let text = crate::subathon::format_hms(self.subathon.remaining_secs());
+        let [r, g, b] = cfg.text_color;
+        let size = u32::from(cfg.text_size);
+        let layer = ObsLayer {
+            id: next_unique_id("layer"),
+            name: "Subathon timer".into(),
+            kind: LayerKind::Text,
+            text_content: text,
+            text_font_size: size,
+            text_color: [r, g, b, 255],
+            text_bg_color: [0, 0, 0, 0],
+            x: 80.0,
+            y: 80.0,
+            width: size as f32 * 4.6,
+            height: size as f32 * 1.4,
+            source_width: size as f32 * 4.6,
+            source_height: size as f32 * 1.4,
+            payload: json!({"subathon": true}),
+            ..ObsLayer::default()
+        };
+        let id = layer.id.clone();
+        self.active_scene_mut().layers.push(layer);
+        self.selected_layer_id = Some(id.clone());
+        self.regenerate_generated_layer_asset(&id);
+        self.mark_scene_dirty();
+        self.trigger_scene_sync();
+        self.host_notices
+            .show_message("Subathon timer added to the scene");
+    }
+
+    /// Keeps every subathon Text source in step with the countdown (once per second).
+    fn subathon_source_tick(&mut self) {
+        let text = crate::subathon::format_hms(self.subathon.remaining_secs());
+        let program = self.program_scene_idx_safe();
+        let active = self.profile.active_scene_idx;
+        let ids: Vec<String> = self
+            .profile
+            .scenes
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i == program || *i == active)
+            .flat_map(|(_, s)| &s.layers)
+            .filter(|l| {
+                l.kind == LayerKind::Text
+                    && l.visible
+                    && l.payload.get("subathon").and_then(Value::as_bool) == Some(true)
+                    && l.text_content != text
+            })
+            .map(|l| l.id.clone())
+            .collect();
+        for id in ids {
+            if let Some(layer) = self
+                .profile
+                .scenes
+                .iter_mut()
+                .flat_map(|s| &mut s.layers)
+                .find(|l| l.id == id)
+            {
+                layer.text_content.clone_from(&text);
+            }
+            if !self.render_generated_asset(&id, true) {
+                continue;
+            }
+            let file = self
+                .profile
+                .scenes
+                .iter()
+                .flat_map(|s| &s.layers)
+                .find(|l| l.id == id)
+                .map(|l| l.image_path.clone())
+                .unwrap_or_default();
+            if let Some(client) = self.bridge.clone()
+                && !file.is_empty()
+            {
+                thread::spawn(move || {
+                    let _ = client.call(
+                        "mediasdk.setImageFile",
+                        json!({"clientId": id, "path": file}),
+                        Duration::from_secs(3),
+                    );
+                });
+            }
         }
     }
 
@@ -2619,6 +2708,7 @@ impl StudioLiteApp {
         let Some(srv) = self.remote.as_ref() else {
             return;
         };
+        srv.set_mic(&self.profile.remote);
         let now = std::time::Instant::now();
         if srv.paired_devices() > 0
             && self
@@ -2626,6 +2716,7 @@ impl StudioLiteApp {
                 .is_none_or(|t| now.duration_since(t) >= Duration::from_secs(1))
         {
             self.remote_published_at = Some(now);
+            let mic_allowed = self.profile.remote.allow_mic;
             let feed: Vec<_> = self
                 .live_feed
                 .items
@@ -2680,6 +2771,7 @@ impl StudioLiteApp {
                 .map(|(i, sc)| json!({"idx": i, "name": sc.name}))
                 .collect();
             srv.publish(&json!({
+                "mic": mic_allowed,
                 "followers": self.live_feed.follow_count,
                 "shares": self.live_feed.share_count,
                 "scenes": scenes,

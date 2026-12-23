@@ -229,6 +229,7 @@ impl StudioLiteApp {
             .with_min_inner_size([200.0, 140.0])
             .with_always_on_top()
             .with_decorations(false)
+            .with_active(false)
             .with_transparent(true);
         let id = egui::ViewportId::from_hash_of(BUBBLES_ID);
         ctx.show_viewport_immediate(id, builder, |vp, _| {
@@ -237,10 +238,35 @@ impl StudioLiteApp {
                 return;
             }
             let edit = self.bubbles_edit;
-            vp.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(!edit));
             let now = Instant::now();
             let alive = self.bubble_layer.tick(now, &self.profile.bubbles);
             let settings = self.profile.bubbles.clone();
+            let style = self.bubble_layer.style(&settings.css);
+            // Click-through everywhere except right above a bubble, so the host's game or
+            // editor keeps working and bubbles stay clickable. While dragging, keep the
+            // window interactive even when the cursor outruns the bubble.
+            let pointer_down = vp.input(|i| i.pointer.any_down());
+            if !pointer_down {
+                self.bubble_dragging = false;
+            }
+            let cursor_over = {
+                let ppp = vp.pixels_per_point();
+                let inner = vp.input(|i| i.viewport().inner_rect);
+                match (crate::win_client::cursor_pos(), inner) {
+                    (Some((cx, cy)), Some(inner)) => {
+                        let local = egui::pos2(
+                            cx as f32 / ppp - inner.min.x,
+                            cy as f32 / ppp - inner.min.y,
+                        );
+                        self.bubble_rects
+                            .iter()
+                            .any(|r| r.expand(6.0).contains(local))
+                    }
+                    _ => false,
+                }
+            };
+            let passthrough = !edit && !self.bubble_dragging && !cursor_over;
+            vp.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(passthrough));
             // Gather the textures first so the painter only borrows immutable state.
             let wanted: Vec<(String, String)> = self
                 .bubble_layer
@@ -329,7 +355,15 @@ impl StudioLiteApp {
                             ));
                         }
                     }
-                    for b in &self.bubble_layer.bubbles {
+                    let mut bubbles = std::mem::take(&mut self.bubble_layer.bubbles);
+                    let mut rects = Vec::with_capacity(bubbles.len());
+                    let mut dragging = false;
+                    for b in &mut bubbles {
+                        let lay = crate::bubbles::layout_bubble(ui, area, b, &settings, &style);
+                        dragging |= crate::bubbles::interact_bubble(ui, area, b, &lay, now);
+                        if b.dying.is_none() {
+                            rects.push(lay.rect.translate(-area.min.to_vec2()));
+                        }
                         let get = |u: &str| {
                             (!u.is_empty())
                                 .then(|| self.avatar_textures.get(canonical_avatar_key(u)))
@@ -339,11 +373,19 @@ impl StudioLiteApp {
                             avatar: get(&b.avatar_url),
                             gift: get(&b.gift_icon_url),
                         };
-                        crate::bubbles::paint_bubble(ui, area, b, &settings, &tex, now);
+                        crate::bubbles::paint_bubble(
+                            ui, area, b, &lay, &settings, &style, &tex, now,
+                        );
+                    }
+                    self.bubble_layer.bubbles = bubbles;
+                    self.bubble_rects = rects;
+                    if dragging {
+                        self.bubble_dragging = true;
                     }
                 });
             if alive {
-                vp.request_repaint_after(Duration::from_millis(33));
+                let fast = self.bubble_dragging || self.bubble_layer.animating(now);
+                vp.request_repaint_after(Duration::from_millis(if fast { 16 } else { 33 }));
             } else if edit {
                 vp.request_repaint_after(Duration::from_millis(500));
             }

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU16, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -28,6 +28,11 @@ pub struct RemoteSettings {
     pub port: u16,
     pub allow_live_control: bool,
     pub allow_reply: bool,
+    /// Lets a paired phone stream its microphone to this PC.
+    pub allow_mic: bool,
+    /// Output device index for the phone mic (-1 = Windows default).
+    pub mic_device: i32,
+    pub mic_gain: u16,
 }
 
 impl Default for RemoteSettings {
@@ -37,6 +42,9 @@ impl Default for RemoteSettings {
             port: 8765,
             allow_live_control: false,
             allow_reply: true,
+            allow_mic: false,
+            mic_device: -1,
+            mic_gain: 100,
         }
     }
 }
@@ -67,6 +75,10 @@ struct Inner {
     tx: Mutex<Sender<RemoteCommand>>,
     stop: AtomicBool,
     active: AtomicUsize,
+    mic: Mutex<crate::mic_out::MicOut>,
+    mic_allowed: AtomicBool,
+    mic_device: AtomicI32,
+    mic_gain: AtomicU16,
 }
 
 pub struct RemoteServer {
@@ -339,6 +351,28 @@ fn handle(inner: &Inner, stream: &mut TcpStream) {
                         ),
                     }
                 }
+                ("POST", "/api/mic") => {
+                    if !inner.mic_allowed.load(Ordering::Relaxed) {
+                        json_reply(stream, "403 Forbidden", &json!({"error":"mic disabled"}));
+                        return;
+                    }
+                    let rate = req
+                        .query
+                        .get("rate")
+                        .and_then(|r| r.parse::<u32>().ok())
+                        .unwrap_or(16000);
+                    let device = inner.mic_device.load(Ordering::Relaxed);
+                    let gain = inner.mic_gain.load(Ordering::Relaxed);
+                    let res = inner
+                        .mic
+                        .lock()
+                        .map_err(|_| "busy".to_string())
+                        .and_then(|mut m| m.write(&req.body, rate, device, gain));
+                    match res {
+                        Ok(()) => json_reply(stream, "200 OK", &json!({"ok": true})),
+                        Err(e) => json_reply(stream, "400 Bad Request", &json!({"error": e})),
+                    }
+                }
                 _ => json_reply(stream, "404 Not Found", &json!({"error":"not found"})),
             }
         }
@@ -371,6 +405,10 @@ impl RemoteServer {
             tx: Mutex::new(tx),
             stop: AtomicBool::new(false),
             active: AtomicUsize::new(0),
+            mic: Mutex::new(crate::mic_out::MicOut::default()),
+            mic_allowed: AtomicBool::new(false),
+            mic_device: AtomicI32::new(-1),
+            mic_gain: AtomicU16::new(100),
         });
         let acceptor = Arc::clone(&inner);
         std::thread::Builder::new()
@@ -436,6 +474,16 @@ impl RemoteServer {
         }
     }
 
+    /// Applies the mic settings and releases the audio device after a quiet period.
+    pub fn set_mic(&self, s: &RemoteSettings) {
+        self.inner.mic_allowed.store(s.allow_mic, Ordering::Relaxed);
+        self.inner.mic_device.store(s.mic_device, Ordering::Relaxed);
+        self.inner.mic_gain.store(s.mic_gain, Ordering::Relaxed);
+        if let Ok(mut m) = self.inner.mic.lock() {
+            m.poll_idle();
+        }
+    }
+
     pub fn poll_commands(&self) -> Vec<RemoteCommand> {
         self.rx.try_iter().take(16).collect()
     }
@@ -494,6 +542,39 @@ pub fn ui_remote_panel(
             "Allow Start / End LIVE from the phone",
         )
         .changed();
+    changed |= ui
+        .checkbox(
+            &mut s.allow_mic,
+            "Allow the phone to be a microphone (plays on the device below)",
+        )
+        .changed();
+    ui.add_enabled_ui(s.allow_mic, |ui| {
+        let names = crate::mic_out::list_devices();
+        let current = usize::try_from(s.mic_device)
+            .ok()
+            .and_then(|i| names.get(i).cloned())
+            .unwrap_or_else(|| "Windows default output".into());
+        let mut picked = false;
+        crate::ui_kit::combo(ui, "Mic output", &current, |ui| {
+            let c = &mut picked;
+            if ui
+                .selectable_label(s.mic_device < 0, "Windows default output")
+                .clicked()
+            {
+                s.mic_device = -1;
+                *c = true;
+            }
+            for (i, n) in names.iter().enumerate() {
+                if ui.selectable_label(s.mic_device == i as i32, n).clicked() {
+                    s.mic_device = i as i32;
+                    *c = true;
+                }
+            }
+        });
+        changed |= picked;
+        changed |= crate::ui_kit::slider(ui, "Mic volume %", &mut s.mic_gain, 20..=300);
+        ui.small("Pick a virtual cable (e.g. VB-Cable) as output, then choose its recording side as the microphone in the studio. Android Chrome needs the address allowed in chrome://flags (see the phone page).");
+    });
     if let Some(e) = error {
         ui.colored_label(egui::Color32::from_rgb(240, 100, 100), e);
     }
@@ -571,6 +652,32 @@ mod tests {
             .as_str()
             .unwrap()
             .to_string()
+    }
+
+    #[test]
+    fn phone_mic_needs_auth_and_the_setting() {
+        let srv = RemoteServer::start(38_740).unwrap();
+        let port = srv.port;
+        let chunk = "\u{0}".repeat(640);
+        assert!(post(port, "/api/mic?rate=16000", None, &chunk).contains("401"));
+        let ok = post(
+            port,
+            "/api/pair",
+            None,
+            &format!(r#"{{"code":"{}"}}"#, srv.code()),
+        );
+        let tok = token_of(&ok);
+        assert!(post(port, "/api/mic?rate=16000", Some(&tok), &chunk).contains("403"));
+        let mut s = RemoteSettings {
+            allow_mic: true,
+            ..RemoteSettings::default()
+        };
+        srv.set_mic(&s);
+        assert!(post(port, "/api/mic?rate=16000", Some(&tok), &chunk).contains("200 OK"));
+        assert!(post(port, "/api/mic?rate=99", Some(&tok), &chunk).contains("400"));
+        s.allow_mic = false;
+        srv.set_mic(&s);
+        assert!(post(port, "/api/mic", Some(&tok), &chunk).contains("403"));
     }
 
     #[test]

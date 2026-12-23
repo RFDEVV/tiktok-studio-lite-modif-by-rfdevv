@@ -7,8 +7,8 @@ use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2,
 };
 
-pub const OBS_BLUE_ACCENT: Color32 = Color32::from_rgb(58, 102, 214); // #3A66D6
-pub const OBS_BLUE_SELECTED: Color32 = Color32::from_rgb(47, 84, 184); // #2F54B8
+pub const OBS_BLUE_ACCENT: Color32 = Color32::from_rgb(10, 132, 255); // iOS blue
+pub const OBS_BLUE_SELECTED: Color32 = Color32::from_rgb(0, 104, 224);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AudioMenuAction {

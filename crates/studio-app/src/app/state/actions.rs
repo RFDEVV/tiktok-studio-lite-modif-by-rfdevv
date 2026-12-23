@@ -1034,7 +1034,16 @@ impl StudioLiteApp {
                     outline: layer.text_outline,
                     outline_color: layer.text_outline_color,
                 };
-                render_text_gdi_png(&gen_dir, &layer.id, &spec)
+                // The subathon timer rewrites its image every second; alternating the file
+                // name keeps the engine from serving a cached frame.
+                let file_id =
+                    if layer.payload.get("subathon").and_then(Value::as_bool) == Some(true) {
+                        let slot = u8::from(layer.image_path.ends_with("_s0.png"));
+                        format!("{}_s{slot}", layer.id)
+                    } else {
+                        layer.id.clone()
+                    };
+                render_text_gdi_png(&gen_dir, &file_id, &spec)
                     .ok()
                     .map(|(path, rw, rh)| {
                         let p_str = path.to_string_lossy().into_owned();
